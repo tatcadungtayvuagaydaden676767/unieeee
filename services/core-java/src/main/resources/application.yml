@@ -1,0 +1,173 @@
+spring:
+  application:
+    name: unieee-core-java
+  threads:
+    virtual:
+      enabled: true
+  task:
+    execution:
+      thread-name-prefix: unieee-vt-
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:6432}/${DB_NAME:unieee}?prepareThreshold=0
+    username: ${DB_USER:unieee}
+    password: ${DB_PASSWORD:unieee_dev_password}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 5000
+      idle-timeout: 300000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  modulith:
+    events:
+      completion-mode: update
+      jdbc:
+        schema-initialization:
+          enabled: false
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://keycloak:8080/auth/realms/unieee/protocol/openid-connect/certs}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:unieee_redis_dev_password}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    admin:
+      auto-create: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+
+  ai:
+    model:
+      chat: ${SPRING_AI_CHAT_PROVIDER:none}
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        transcription: none
+        speech: none
+    openai:
+      api-key: ${OPENAI_API_KEY:disabled}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      chat:
+        options:
+          model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+          temperature: ${OPENAI_CHAT_TEMPERATURE:0.2}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+unieee:
+  outbox:
+    cleanup:
+      enabled: true
+      cron: ${OUTBOX_CLEANUP_CRON:0 0 */4 * * *}
+      retention: ${OUTBOX_CLEANUP_RETENTION:24h}
+  keycloak:
+    admin:
+      enabled: ${KEYCLOAK_ADMIN_ENABLED:true}
+      base-url: ${KEYCLOAK_ADMIN_BASE_URL:http://keycloak:8080/auth}
+      realm: ${KEYCLOAK_REALM:unieee}
+      client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:unieee-admin-cli}
+      client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:unieee-admin-cli-dev-secret}
+      connect-timeout: 5s
+      read-timeout: 10s
+  policy:
+    cache:
+      redis:
+        enabled: ${POLICY_CACHE_REDIS_ENABLED:true}
+        ttl: ${POLICY_CACHE_REDIS_TTL:1h}
+  read-cache:
+    enabled: ${READ_CACHE_ENABLED:true}
+    timetable-open-ttl: ${READ_CACHE_TIMETABLE_OPEN_TTL:45s}
+    timetable-closed-ttl: ${READ_CACHE_TIMETABLE_CLOSED_TTL:20m}
+    policy-active-ttl: ${READ_CACHE_POLICY_ACTIVE_TTL:1h}
+    catalog-ttl: ${READ_CACHE_CATALOG_TTL:45m}
+    sections-static-ttl: ${READ_CACHE_SECTIONS_STATIC_TTL:30m}
+  hot-delta:
+    kafka:
+      enabled: ${UNIEEE_HOT_DELTA_KAFKA_ENABLED:true}
+      topic: ${UNIEEE_HOT_DELTA_KAFKA_TOPIC:unieee.enrollment.deltas}
+      send-timeout: ${UNIEEE_HOT_DELTA_KAFKA_SEND_TIMEOUT:3s}
+  ai-advisor:
+    enabled: ${AI_ADVISOR_ENABLED:true}
+    timeout: ${AI_ADVISOR_TIMEOUT:15s}
+    rate-limit-per-minute: ${AI_ADVISOR_RATE_LIMIT_PER_MINUTE:10}
+    circuit-breaker-failure-threshold: ${AI_ADVISOR_CB_FAILURE_THRESHOLD:3}
+    circuit-breaker-open-duration: ${AI_ADVISOR_CB_OPEN_DURATION:30s}
+    max-message-length: ${AI_ADVISOR_MAX_MESSAGE_LENGTH:2000}
+    max-options: ${AI_ADVISOR_MAX_OPTIONS:3}
+    redis-seat-cache:
+      enabled: ${AI_ADVISOR_REDIS_SEAT_CACHE_ENABLED:true}
+  rate-limit:
+    enabled: ${UNIEEE_RATE_LIMIT_ENABLED:true}
+    idle-ttl: ${UNIEEE_RATE_LIMIT_IDLE_TTL:10m}
+    sweep-interval: ${UNIEEE_RATE_LIMIT_SWEEP_INTERVAL:2m}
+    max-buckets: ${UNIEEE_RATE_LIMIT_MAX_BUCKETS:100000}
+    public-catalog:
+      capacity: ${UNIEEE_RATE_LIMIT_PUBLIC_CAPACITY:60}
+      refill-per-second: ${UNIEEE_RATE_LIMIT_PUBLIC_REFILL_PER_SEC:20.0}
+    general-api:
+      capacity: ${UNIEEE_RATE_LIMIT_GENERAL_CAPACITY:120}
+      refill-per-second: ${UNIEEE_RATE_LIMIT_GENERAL_REFILL_PER_SEC:40.0}
+    ai-advisor:
+      capacity: ${UNIEEE_RATE_LIMIT_AI_CAPACITY:6}
+      refill-per-second: ${UNIEEE_RATE_LIMIT_AI_REFILL_PER_SEC:0.2}
+    anti-bot:
+      enabled: ${UNIEEE_ANTI_BOT_ENABLED:false}
+      provider: ${UNIEEE_ANTI_BOT_PROVIDER:none}
+      turnstile-header: ${UNIEEE_ANTI_BOT_TURNSTILE_HEADER:X-Turnstile-Token}
+      pow-header: ${UNIEEE_ANTI_BOT_POW_HEADER:X-PoW-Solution}
+  cors:
+    enabled: ${UNIEEE_CORS_ENABLED:true}
+    allowed-origins: ${UNIEEE_CORS_ALLOWED_ORIGINS:https://localhost:8443,http://localhost:8080,http://localhost:5173}
+    allowed-methods: ${UNIEEE_CORS_ALLOWED_METHODS:GET,POST,PUT,PATCH,DELETE,OPTIONS}
+    allowed-headers: ${UNIEEE_CORS_ALLOWED_HEADERS:Authorization,Content-Type,Accept,Idempotency-Key,Last-Event-ID,Cache-Control,X-Turnstile-Token,X-PoW-Solution,X-Requested-With}
+    exposed-headers: ${UNIEEE_CORS_EXPOSED_HEADERS:X-RateLimit-Limit,X-RateLimit-Remaining,Retry-After,X-Cache-Status,Location}
+    allow-credentials: ${UNIEEE_CORS_ALLOW_CREDENTIALS:false}
+    max-age: ${UNIEEE_CORS_MAX_AGE:3600s}

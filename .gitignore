@@ -1,0 +1,57 @@
+# Local-only docs & agent instructions (DO NOT REMOVE)
+docs/
+AGENTS.md
+
+# Java / Gradle / Kotlin
+.gradle/
+build/
+out/
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+bin/
+*.war
+*.ear
+*.class
+.kotlin/
+
+# Rust / Cargo
+target/
+**/*.rs.bk
+
+# Environment & Secrets / Certificates
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# Container runtime data & logs
+infra/data/
+*.log
+logs/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+
+# Agent rules and MCP tool folder
+graphify-out/
+.agents
+
+# E2E & Load benchmark ephemeral work/results
+__pycache__/
+*.py[cod]
+tests/e2e/results/
+tests/load/results/
+tests/load/.work/
+tests/load-rust/results/
+tests/load-rust/.work/
