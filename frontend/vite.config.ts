@@ -17,6 +17,11 @@ function runtimeConfigPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), runtimeConfigPlugin()],
+  // The standalone mascot demo has its own package and dependencies.
+  // Scan the portal entry instead of every nested HTML file.
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   resolve: {
     dedupe: ['react', 'react-dom', 'gsap'],
     alias: {
