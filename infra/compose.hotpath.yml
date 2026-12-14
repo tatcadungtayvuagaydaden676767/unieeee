@@ -73,6 +73,9 @@ services:
     dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
+      # Java applies Flyway migrations before Rust reads the application schema.
+      core-java:
+        condition: service_healthy
       pgbouncer:
         condition: service_healthy
       redis-master:
@@ -133,6 +136,9 @@ services:
     dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
+      # Java applies Flyway migrations before Rust reads the application schema.
+      core-java:
+        condition: service_healthy
       pgbouncer:
         condition: service_healthy
       redis-master:
@@ -193,6 +199,9 @@ services:
     dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
+      # Java applies Flyway migrations before Rust reads the application schema.
+      core-java:
+        condition: service_healthy
       pgbouncer:
         condition: service_healthy
       redis-master:
