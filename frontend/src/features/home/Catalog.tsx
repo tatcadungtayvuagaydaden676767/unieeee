@@ -6,7 +6,7 @@ import { useApiClient } from '@/shared/api/useApiClient';
 import type { CourseResponse, CourseSectionSummaryResponse } from '@/shared/lib/types';
 import { createStudentApi } from '../student/studentApi';
 import { pickDefaultTermId } from '../student/studentHelpers';
-import { normalize, publicCourses, openSections } from './catalog';
+import { normalize, publicCourses, openSections } from './publicCatalog';
 
 type Row = CourseResponse | CourseSectionSummaryResponse;
 const perPage = 6;

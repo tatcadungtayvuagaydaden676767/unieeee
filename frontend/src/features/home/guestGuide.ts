@@ -1,4 +1,4 @@
-import { normalize, publicCourses } from './catalog';
+import { normalize, publicCourses } from './publicCatalog';
 
 const topics = [
     [
