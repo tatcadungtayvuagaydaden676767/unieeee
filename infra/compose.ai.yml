@@ -1,0 +1,14 @@
+# Opt in only when the server is configured to use an external AI provider.
+networks:
+  advisor-egress:
+    driver: bridge
+
+services:
+  core-java:
+    networks:
+      - advisor-egress
+    environment:
+      SPRING_AI_CHAT_PROVIDER: openai
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-disabled}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}

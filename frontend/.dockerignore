@@ -1,0 +1,10 @@
+node_modules
+dist
+.vite
+*.tsbuildinfo
+.git
+*.log
+
+tuat-mascot/node_modules
+tuat-mascot/dist
+tuat-mascot/assets

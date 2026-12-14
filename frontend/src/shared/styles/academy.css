@@ -1,0 +1,378 @@
+/* Academy identity across the public site and authenticated workspaces. */
+.academy-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 13px;
+    flex-shrink: 0;
+    color: var(--accent-primary);
+    text-transform: uppercase;
+    font: 700 clamp(16px, 1.38vw, 22px)/1.24 var(--font-serif);
+}
+.academy-brand:hover {
+    text-decoration: none;
+}
+.academy-brand img {
+    height: 56px;
+    width: auto;
+    object-fit: contain;
+}
+.academy-brand small {
+    display: block;
+    font: 600 0.55em/1.4 var(--font-sans);
+    letter-spacing: 0.092em;
+    color: #4c4040;
+    margin-top: 5px;
+}
+.topbar {
+    border-top: 5px solid var(--accent-primary);
+    padding-inline: 4.5%;
+    box-shadow: 0 1px 6px #300a0805;
+}
+.topbar-portal-tag {
+    font-weight: 600;
+    color: var(--accent-primary);
+}
+.topbar-user .mono {
+    font: 600 14px var(--font-sans);
+}
+.topbar-user .btn {
+    padding: 8px 12px;
+    gap: 7px;
+}
+.sidebar {
+    background: white;
+    overflow: auto;
+}
+.sidebar-link {
+    padding: 12px 14px;
+    gap: 10px;
+    font-weight: 550;
+}
+.sidebar-link:hover {
+    background: var(--bg-subtle);
+}
+.sidebar-link.active {
+    background: var(--accent-primary-soft);
+    border-color: var(--orange);
+}
+.sidebar-section-title {
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--accent-primary);
+    margin: 14px 0;
+}
+@media (min-width: 960px) {
+    .shell-body {
+        flex-direction: column;
+    }
+    .sidebar {
+        width: 100%;
+        border: 0;
+        background: var(--accent-primary);
+        padding: 0 4.5%;
+        gap: 0;
+    }
+    .sidebar-section-title {
+        display: none;
+    }
+    .sidebar-nav {
+        flex-direction: row;
+        gap: 0;
+        flex-wrap: wrap;
+    }
+    .sidebar-link {
+        color: white;
+        position: relative;
+        padding: 16px clamp(12px, 1.6vw, 28px);
+        border: 0;
+        border-radius: 0;
+        font-size: 14px;
+    }
+    .sidebar-link:hover,
+    .sidebar-link.active {
+        background: #76101c;
+        color: white;
+    }
+    .sidebar-link.active:after {
+        position: absolute;
+        content: '';
+        background: var(--orange);
+        height: 4px;
+        bottom: 0;
+        left: 0;
+        right: 0;
+    }
+    .main-workspace {
+        padding: 34px 4.5% 64px;
+    }
+    .shell-body:has(.sidebar > div + div) .sidebar-link {
+        padding-block: 10px;
+    }
+}
+.workspace-inner > * {
+    min-width: 0;
+}
+.workspace-inner h1,
+.auth-card h1 {
+    font: 650 clamp(26px, 2.3vw, 38px)/1.23 var(--font-serif);
+    letter-spacing: -0.025em;
+}
+.workspace-inner h1 {
+    border-left: 4px solid var(--orange);
+    padding-left: 14px;
+}
+.workspace-inner .page-header .page-subtitle {
+    margin-top: 10px;
+}
+.workspace-inner .page-header {
+    margin: 0 0 4px;
+    align-items: center;
+}
+.workspace-inner .ledger-panel {
+    padding: clamp(15px, 1.6vw, 27px);
+    box-shadow: 0 2px 6px #51260006;
+    border-radius: 10px;
+}
+.workspace-inner .ledger-panel-header {
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+}
+.workspace-inner h2 {
+    font-weight: 680;
+    letter-spacing: -0.018em;
+    font-size: 1.2rem;
+}
+.workspace-inner .ledger-panel-header h2 + .page-subtitle {
+    margin-top: 6px;
+}
+.workspace-inner .ledger-table th {
+    padding: 13px 12px;
+    background: #f8f3f0;
+    color: #554040;
+}
+.workspace-inner .ledger-table tbody tr:nth-child(even) {
+    background: #fdfbf9;
+}
+.workspace-inner .ledger-table tbody tr:hover {
+    background: #fff5ea;
+}
+.workspace-inner .ledger-table td {
+    padding-block: 12px;
+}
+.workspace-inner .ledger-table .mono {
+    font: 550 13px var(--font-sans);
+}
+.workspace-inner .ledger-table td:first-child {
+    color: var(--accent-primary);
+    font-weight: 600;
+}
+.workspace-inner .select,
+.workspace-inner .input {
+    border-radius: 6px;
+    max-width: 100%;
+    min-width: 0;
+}
+.field-group,
+.student-toolbar-controls,
+.page-header > div {
+    max-width: 100%;
+    min-width: 0;
+}
+.btn {
+    border-radius: 6px;
+    font-weight: 600;
+    transition: background 0.15s;
+}
+.btn:not(.btn-sm) {
+    min-height: 40px;
+}
+.btn-sm {
+    padding: 6px 10px;
+}
+input[type='checkbox'],
+input[type='radio'] {
+    accent-color: var(--accent-primary);
+}
+.workspace-inner .badge {
+    border-radius: 5px;
+    padding: 4px 9px;
+}
+.workspace-inner .standing-strip {
+    padding: 20px;
+    border-top: 3px solid var(--orange);
+    border-radius: 9px;
+}
+.workspace-inner .standing-cell {
+    gap: 5px;
+}
+.workspace-inner .standing-value {
+    font-family: var(--font-sans);
+    font-size: 15px;
+}
+.workspace-inner .live-gate-bar {
+    background: #fff4e9;
+    border: 1px solid #f2d4b9;
+    gap: 15px;
+    padding: 16px 20px;
+}
+.workspace-inner .live-gate-items {
+    gap: 12px 20px;
+}
+.workspace-inner .live-gate-item > strong {
+    color: var(--accent-primary);
+    font-size: 1.05rem;
+}
+.workspace-inner .policy-strip {
+    background: #fff;
+}
+.workspace-inner .policy-strip summary {
+    color: var(--accent-primary);
+    cursor: pointer;
+    font-weight: 600;
+}
+.workspace-inner .policy-strip[open] summary {
+    margin-bottom: 10px;
+}
+.workspace-inner .policy-strip span {
+    margin-right: 14px;
+}
+.workspace-inner [class*='-metric-cell'] {
+    border-top: 3px solid var(--orange);
+    border-radius: 7px;
+}
+.workspace-inner [class*='-metric-value'] {
+    color: var(--accent-primary);
+}
+.workspace-inner [class*='-tab active'] {
+    border-bottom-color: var(--orange);
+}
+.workspace-inner .student-toolbar-controls .input,
+.workspace-inner .student-toolbar-controls .select {
+    min-height: 40px;
+}
+.auth-page {
+    border-top: 8px solid var(--accent-primary);
+    background: linear-gradient(140deg, #fff 0%, #fff6eb 55%, #ffe6d5 100%);
+    align-items: center;
+}
+.auth-container:has(> .auth-card:only-child) {
+    max-width: 510px;
+}
+.auth-card {
+    padding: clamp(22px, 4vw, 44px);
+    box-shadow: 0 20px 60px #45141212;
+    gap: 26px;
+    border-bottom: 4px solid var(--orange);
+    border-radius: 12px;
+}
+.auth-card .academy-brand {
+    border-bottom: 1px solid var(--border-hairline);
+    padding-bottom: 24px;
+}
+.auth-card .btn-primary {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+}
+.auth-card .page-subtitle {
+    font-size: 15px;
+    line-height: 1.6;
+}
+.auth-card > a:last-child {
+    font-weight: 600;
+    font-size: 14px;
+}
+@media (max-width: 1110px) {
+    .topbar-portal-tag {
+        display: none;
+    }
+    .academy-brand {
+        font-size: 16px;
+        gap: 9px;
+    }
+    .academy-brand img {
+        height: 48px;
+    }
+    .topbar {
+        padding-inline: 2.5%;
+    }
+    .sidebar-link {
+        font-size: 13px;
+        gap: 7px;
+    }
+}
+@media (max-width: 850px) {
+    .topbar-user .badge,
+    .topbar-user .mono {
+        display: none;
+    }
+}
+@media (max-width: 700px) {
+    :root {
+        --topbar-height: 70px;
+    }
+    .topbar .tuat-toggle i,
+    .topbar-user .btn span,
+    .academy-brand small {
+        display: none;
+    }
+    .academy-brand {
+        font-size: clamp(12px, 3.35vw, 16px);
+        gap: 7px;
+    }
+    .academy-brand > span {
+        max-width: 12.3em;
+    }
+    .academy-brand img {
+        height: 40px;
+    }
+    .topbar-left,
+    .topbar-right {
+        gap: 7px;
+    }
+    .topbar-user .btn,
+    .topbar-menu-btn {
+        min-width: 34px;
+        padding: 7px;
+    }
+    .topbar .demo-switcher > button {
+        font-size: 0;
+        padding: 7px;
+        gap: 0;
+    }
+    .workspace-inner .standing-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 14px;
+        gap: 12px;
+    }
+    .workspace-inner .live-gate-items {
+        display: grid;
+        gap: 10px;
+    }
+    .workspace-inner .live-gate-item {
+        justify-content: space-between;
+    }
+    .workspace-inner .live-gate-bar,
+    .workspace-inner .live-gate-items {
+        width: 100%;
+    }
+    .workspace-inner .student-toolbar-controls .field-group {
+        width: 100%;
+    }
+    .workspace-inner .student-toolbar-controls {
+        width: 100%;
+    }
+    .workspace-inner .page-header {
+        align-items: stretch;
+    }
+    .workspace-inner .page-header > div {
+        width: 100%;
+    }
+    .ledger-panel,
+    .ledger-panel-header,
+    .ledger-panel-header > div,
+    .student-stack,
+    .workspace-inner {
+        min-width: 0;
+    }
+}

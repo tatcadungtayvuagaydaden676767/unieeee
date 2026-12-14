@@ -69,6 +69,10 @@ run_compose_with_tls() {
     local files=(-f "$ROOT_DIR/infra/compose.base.yml")
     local profile_flags=()
 
+    if [ "${SPRING_AI_CHAT_PROVIDER:-none}" = "openai" ]; then
+        files+=(-f "$ROOT_DIR/infra/compose.ai.yml")
+    fi
+
     if [ "$profile" = "hot-path" ] || [ "$profile" = "all" ]; then
         files+=(-f "$ROOT_DIR/infra/compose.hotpath.yml")
     fi

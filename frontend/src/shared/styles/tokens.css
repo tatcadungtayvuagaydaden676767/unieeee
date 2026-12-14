@@ -1,0 +1,46 @@
+:root {
+  --orange: #f47528;
+  --font-serif: 'Lora Variable', Georgia, serif;
+  --bg-canvas: #FAF8F6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F8F3EE;
+
+  --ink-primary: #282323;
+  --ink-secondary: #595151;
+  --ink-muted: #726967;
+
+  --border-hairline: #E4DCD6;
+  --border-strong: #AE9D96;
+
+  --accent-primary: #991D2A;
+  --accent-primary-hover: #7A1120;
+  --accent-primary-soft: #FCEAE6;
+
+  --signal-confirmed-ink: #0F766E;
+  --signal-confirmed-bg: #CCFBF1;
+  --signal-reserved-ink: #B45309;
+  --signal-reserved-bg: #FEF3C7;
+  --signal-danger-ink: #B91C1C;
+  --signal-danger-bg: #FEE2E2;
+
+  /* Typography */
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Layout */
+  --topbar-height: 81px;
+  --sidebar-width: 232px;
+  --workspace-max-width: 1380px;
+}

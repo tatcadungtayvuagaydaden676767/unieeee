@@ -302,6 +302,7 @@ services:
       KEYCLOAK_ADMIN_BASE_URL: http://keycloak:8080/auth
       KEYCLOAK_REALM: unieee
       KEYCLOAK_ADMIN_CLIENT_ID: unieee-admin-cli
+      AI_ADVISOR_ENABLED: ${AI_ADVISOR_ENABLED:-true}
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-unieee-admin-cli-dev-secret}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       UNIEEE_HOT_DELTA_KAFKA_ENABLED: ${UNIEEE_HOT_DELTA_KAFKA_ENABLED:-true}
@@ -319,3 +320,20 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_PUBLIC_TERM_ID: ${VITE_PUBLIC_TERM_ID:-}
+    container_name: unieee-frontend
+    restart: unless-stopped
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
