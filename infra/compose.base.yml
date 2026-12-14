@@ -21,6 +21,9 @@ services:
   postgres:
     image: docker.io/library/postgres:17-alpine
     container_name: unieee-postgres
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-unieee}
@@ -41,6 +44,9 @@ services:
   pgbouncer:
     image: docker.io/edoburu/pgbouncer:v1.23.1-p0
     container_name: unieee-pgbouncer
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       postgres:
@@ -64,6 +70,9 @@ services:
   redis-master:
     image: docker.io/library/redis:7.4-alpine
     container_name: unieee-redis-master
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-unieee_redis_dev_password}
@@ -85,6 +94,9 @@ services:
   redis-replica-1:
     image: docker.io/library/redis:7.4-alpine
     container_name: unieee-redis-replica-1
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       redis-master:
@@ -109,6 +121,9 @@ services:
   redis-replica-2:
     image: docker.io/library/redis:7.4-alpine
     container_name: unieee-redis-replica-2
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       redis-master:
@@ -133,6 +148,9 @@ services:
   redis-sentinel-1:
     image: docker.io/library/redis:7.4-alpine
     container_name: unieee-redis-sentinel-1
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       redis-master:
@@ -159,6 +177,9 @@ services:
   redis-sentinel-2:
     image: docker.io/library/redis:7.4-alpine
     container_name: unieee-redis-sentinel-2
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       redis-master:
@@ -185,6 +206,9 @@ services:
   redis-sentinel-3:
     image: docker.io/library/redis:7.4-alpine
     container_name: unieee-redis-sentinel-3
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       redis-master:
@@ -211,6 +235,9 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.1
     container_name: unieee-keycloak
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       postgres:
@@ -246,10 +273,13 @@ services:
   reverse-proxy:
     image: docker.io/library/nginx:1.27-alpine
     container_name: unieee-reverse-proxy
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       keycloak:
-        condition: service_started
+        condition: service_healthy
     environment:
       UNIEEE_HTTPS_PORT: ${UNIEEE_HTTPS_PORT:-8443}
       INTERNAL_OPS_TOKEN: ${INTERNAL_OPS_TOKEN:-}
@@ -279,6 +309,9 @@ services:
       context: ../services/core-java
       dockerfile: Dockerfile
     container_name: unieee-core-java
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       pgbouncer:
@@ -328,6 +361,9 @@ services:
       args:
         VITE_PUBLIC_TERM_ID: ${VITE_PUBLIC_TERM_ID:-}
     container_name: unieee-frontend
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     networks:
       - app

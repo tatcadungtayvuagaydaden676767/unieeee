@@ -9,6 +9,9 @@ services:
   kafka:
     image: docker.io/apache/kafka:3.9.0
     container_name: unieee-kafka
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     environment:
       CLUSTER_ID: ${KAFKA_CLUSTER_ID:-MkU3OEVBNTcwNTJENDM2Qk}
@@ -40,6 +43,9 @@ services:
   kafka-init:
     image: docker.io/apache/kafka:3.9.0
     container_name: unieee-kafka-init
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: "no"
     depends_on:
       kafka:
@@ -62,6 +68,9 @@ services:
       args:
         BIN_NAME: enrollment-engine
     container_name: unieee-enrollment-engine-active
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       pgbouncer:
@@ -119,6 +128,9 @@ services:
       args:
         BIN_NAME: enrollment-engine
     container_name: unieee-enrollment-engine-standby
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       pgbouncer:
@@ -176,6 +188,9 @@ services:
       args:
         BIN_NAME: enrollment-writer
     container_name: unieee-enrollment-writer
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       pgbouncer:
@@ -215,6 +230,9 @@ services:
       args:
         BIN_NAME: sse-gateway
     container_name: unieee-sse-gateway
+    # Avoid host/VPN search domains when resolving Compose service names.
+    dns_search: ["."]
+    dns_opt: ["ndots:0"]
     restart: unless-stopped
     depends_on:
       redis-master:
