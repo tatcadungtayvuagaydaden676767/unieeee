@@ -201,7 +201,7 @@ def main() -> int:
             "totalRequiredCredits": 120,
         },
     )
-    http_json(
+    _, curriculum = http_json(
         "POST",
         f"{base_url}/api/v1/academic/curricula",
         token=admin_token,
@@ -228,6 +228,12 @@ def main() -> int:
                 "credits": credits,
                 "departmentCode": faculty_code,
             },
+        )
+        http_json(
+            "POST",
+            f"{base_url}/api/v1/academic/curricula/{curriculum['id']}/courses",
+            token=admin_token,
+            json_body={"courseId": course["id"], "recommendedSemester": 1, "mandatory": True},
         )
         # Assign schedule slots: 80% distributed across (day, period), 20% intentionally colliding
         if idx % 5 == 4:

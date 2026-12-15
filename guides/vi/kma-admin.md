@@ -19,6 +19,16 @@ Mỗi năm nhập học tăng một số. Dùng hai chữ số từ 01 tới 99.
 4. Tạo học kỳ thực tế trong **Học kỳ**. Trong chương trình khung, chọn kỳ gợi ý và học kỳ thực tế ở **Đối chiếu lớp theo học kỳ** để xem môn còn thiếu lớp hoặc giảng viên. **Lập lớp** chuyển sang màn hình lớp, chọn sẵn học kỳ và gợi ý môn khi mở biểu mẫu. Kiểm tra mã lớp, lịch, phòng, giảng viên và sĩ số trước khi lưu và mở từng lớp.
 5. Trong **Tài khoản SV & GV**, chọn khoa và năm nhập học khi cấp tài khoản sinh viên. Danh sách ngành tự lọc theo khoa. Nếu chưa có ngành, hãy tạo ngành trước. Khi mở khảo sát hoặc tạo đợt đăng ký, có thể chọn nhanh nhiều khóa theo năm. Để trống danh sách nếu muốn áp dụng cho tất cả. Môn trong chương trình và lớp mở không tự kích hoạt cổng đăng ký. Xem [quy trình vận hành](./operations-and-hotpath.md) để chuẩn bị quy chế, đợt và cổng đăng ký.
 
+## Đối tượng đăng ký và ngoại lệ
+
+Khi nâng cấp, chạy core-java để Flyway áp dụng V008 trước khi khởi động phiên bản mới của cụm Rust và frontend. Lớp cũ mặc định không giới hạn khoa, khóa. Hãy đối chiếu chương trình của từng ngành và khóa trước khi mở cổng. Sinh viên thiếu chương trình đang hoạt động hoặc thiếu môn trong chương trình chỉ đăng ký được lớp có ngoại lệ cá nhân.
+
+1. Trong **Lớp học phần & Lịch học**, chọn **Mở lớp học phần mới** hoặc **Sửa**. Ở **Đối tượng đăng ký**, chọn các khoa và khóa. Để trống một danh sách nếu không giới hạn theo tiêu chí đó. Khi điền cả hai, sinh viên cần khớp cả hai.
+2. Ví dụ, để mở lớp Giải tích chung cho CT11 và AT25, thêm Giải tích vào chương trình của các ngành liên quan, chọn khoa CT và AT, rồi chọn khóa CT11 và AT25. Cả hai khoa dùng chung sĩ số. Khoa phụ trách môn có thể là CB.
+3. Sinh viên CT10 có Giải tích trong chương trình có thể học lại ở lớp trên nếu đã trượt và chưa đạt môn. Nếu đã đạt, sinh viên chỉ được cải thiện khi quy chế cho phép, điểm tốt nhất không vượt ngưỡng và còn lượt. Đợt đăng ký phải cho phép khoa, khóa và hình thức tương ứng. CT10 chưa từng học môn này không thể đăng ký mới ở lớp dành cho CT11.
+4. Trong **Chi tiết & DS SV → Ngoại lệ đăng ký**, nhập mã sinh viên, lý do và chọn **Cấp ngoại lệ**. Ngoại lệ miễn điều kiện chương trình, khoa và khóa cho đúng lớp đó. Các điều kiện về đợt, điểm, tiên quyết, học phí, lịch, tín chỉ và sĩ số vẫn áp dụng. **Thu hồi** giữ nguyên các đăng ký đã xác nhận.
+5. Ở trang **Đăng ký học phần**, hệ thống tự chọn hình thức theo lịch sử học. Nếu trang đã mở trước khi cấp ngoại lệ, chọn **Cập nhật lớp và sĩ số**. Cụm Rust kiểm tra thay đổi quyền mỗi giây. PostgreSQL kiểm tra lại phạm vi lớp khi ghi đăng ký.
+
 ## Xếp lịch và duyệt đăng ký dạy
 
 Sau khi cập nhật, chạy lại frontend và core-java. Flyway V007 giữ các tài khoản cũ và mặc định xếp vào nhóm giảng viên của trường.

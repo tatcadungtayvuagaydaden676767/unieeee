@@ -380,6 +380,10 @@ async fn end_to_end_register_confirm_drop_and_revert_reach_sse_clients() {
         }],
     };
     let dataset = PreloadDataset {
+        access: enrollment_engine::core::SectionAccess {
+            exceptions: [(s1, sec_ok), (s2, sec_revert)].into(),
+            ..Default::default()
+        },
         term_id,
         term_code: "2026-1".to_owned(),
         checkpoint_seq: 0,

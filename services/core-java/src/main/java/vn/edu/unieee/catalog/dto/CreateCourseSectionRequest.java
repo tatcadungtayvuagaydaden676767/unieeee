@@ -29,6 +29,12 @@ public record CreateCourseSectionRequest(
     int maxCapacity,
 
     @NotEmpty(message = "At least one schedule slot is required")
-    List<@Valid ScheduleSlotRequest> scheduleSlots
+    List<@Valid ScheduleSlotRequest> scheduleSlots,
+    List<String> allowedFaculties,
+    List<String> allowedCohorts
 ) {
+    public CreateCourseSectionRequest(UUID termId, UUID courseId, UUID lecturerId, String sectionCode,
+                                      int min, int max, List<ScheduleSlotRequest> slots) {
+        this(termId, courseId, lecturerId, sectionCode, min, max, slots, List.of(), List.of());
+    }
 }

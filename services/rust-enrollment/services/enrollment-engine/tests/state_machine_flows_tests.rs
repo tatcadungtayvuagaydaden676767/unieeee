@@ -19,6 +19,72 @@ use unieee_events::{
 };
 
 #[tokio::test]
+async fn section_access_requires_curriculum_or_personal_grant_and_valid_attempts() {
+    let now = Utc::now();
+    let term = TermId::new_v4();
+    let course = CourseId::new_v4();
+    let section = make_section(term, 101, course, "CS", 3, 10, 0, 1, 1, 2);
+    let id = section.section_id;
+    let sid = StudentId::new_v4();
+    let mut student = make_student(sid, "SV1", None, "K24", "CSE");
+    let mut dataset = make_dataset(term, vec![section], vec![], vec![student.clone()], now);
+    let curriculum = dataset.access.curricula[&sid];
+    dataset
+        .access
+        .sections
+        .insert(curriculum, [(id, true)].into());
+    let (engine, _, _) = make_ready_engine(dataset.clone(), NodeRole::Active);
+    assert!(matches!(
+        engine
+            .register(sid, id, EnrollmentAction::Register, now)
+            .await,
+        Err(EngineError::RuleViolation {
+            code: RuleErrorCode::SectionNotEligible,
+            ..
+        })
+    ));
+    assert!(engine
+        .register(sid, id, EnrollmentAction::Retake, now)
+        .await
+        .is_err());
+    assert!(engine
+        .student_snapshot(sid)
+        .unwrap()
+        .active_enrollments
+        .is_empty());
+
+    let mut access = dataset.access.clone();
+    access.curricula.clear();
+    access.exceptions.insert((StudentId::new_v4(), id));
+    engine.replace_access(access.clone());
+    assert!(engine
+        .register(sid, id, EnrollmentAction::Register, now)
+        .await
+        .is_err());
+    access.exceptions.insert((sid, id));
+    engine.replace_access(access);
+    assert!(engine
+        .register(sid, id, EnrollmentAction::Register, now)
+        .await
+        .is_ok());
+
+    for (passed, grade, action) in [
+        (false, GradeRank::F, EnrollmentAction::Retake),
+        (true, GradeRank::D, EnrollmentAction::Improve),
+    ] {
+        student.course_results = vec![StudentCourseAttempt {
+            course_id: course,
+            letter_grade: grade,
+            passed,
+            attempt_number: 1,
+        }];
+        dataset.students = vec![student.clone()];
+        let (engine, _, _) = make_ready_engine(dataset.clone(), NodeRole::Active);
+        assert!(engine.register(sid, id, action, now).await.is_ok());
+    }
+}
+
+#[tokio::test]
 async fn evaluates_all_six_policy_rules_and_edge_variants() {
     let now = Utc::now();
     let term_id = TermId::new_v4();

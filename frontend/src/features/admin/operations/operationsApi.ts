@@ -21,6 +21,8 @@ export interface ScheduleSlotRequest {
 }
 
 export interface CreateCourseSectionRequest {
+  allowedFaculties?: string[];
+  allowedCohorts?: string[];
   termId: string;
   courseId: string;
   lecturerId: string | null;
@@ -31,6 +33,8 @@ export interface CreateCourseSectionRequest {
 }
 
 export interface UpdateCourseSectionRequest {
+  allowedFaculties?: string[];
+  allowedCohorts?: string[];
   lecturerId: string | null;
   minCapacity: number;
   maxCapacity: number;

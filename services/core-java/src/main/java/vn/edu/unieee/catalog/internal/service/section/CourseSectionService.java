@@ -88,6 +88,7 @@ public class CourseSectionService {
             request.minCapacity(),
             request.maxCapacity()
         );
+        section.updateScope(request.allowedFaculties(), request.allowedCohorts());
         section.replaceSchedules(toSlotInputs(request.scheduleSlots()));
 
         if (request.lecturerId() != null) {
@@ -190,6 +191,7 @@ public class CourseSectionService {
             section.assignLecturer(null);
         }
 
+        section.updateScope(request.allowedFaculties(), request.allowedCohorts());
         section.updateCapacity(request.minCapacity(), request.maxCapacity());
 
         if (scheduleUpdated) {

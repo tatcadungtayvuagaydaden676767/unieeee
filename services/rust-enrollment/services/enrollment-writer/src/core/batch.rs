@@ -245,6 +245,10 @@ pub fn classify_pg_sqlstate(
                 }
             }
         }
+        "23514" if constraint == Some("chk_section_access") => PgErrorClass::ConstraintViolation {
+            code: RuleErrorCode::SectionNotEligible,
+            detail: message.to_owned(),
+        },
         "23514" => {
             if constraint
                 .map(|c| c.contains("chk_course_sections_capacity"))

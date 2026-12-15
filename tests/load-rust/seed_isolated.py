@@ -333,6 +333,10 @@ def main() -> int:
         "INSERT INTO catalog.courses (id, code, name, credits, department_code, active) VALUES\n"
         + ",\n".join(course_sql_rows)
         + ";",
+        f"INSERT INTO catalog.curricula (id, major_id, cohort_code, name) VALUES "
+        f"(gen_random_uuid(), {sql_str(major_id)}, 'K2024', 'Benchmark Curriculum');",
+        "INSERT INTO catalog.curriculum_courses (id, curriculum_id, course_id, recommended_semester) "
+        "SELECT gen_random_uuid(), c.id, course.id, 1 FROM catalog.curricula c CROSS JOIN catalog.courses course;",
         "INSERT INTO catalog.course_sections "
         "(id, term_id, course_id, lecturer_id, section_code, min_capacity, max_capacity, enrolled_count, schedule_bitmask_hex, status, version) VALUES\n"
         + ",\n".join(section_sql_rows)

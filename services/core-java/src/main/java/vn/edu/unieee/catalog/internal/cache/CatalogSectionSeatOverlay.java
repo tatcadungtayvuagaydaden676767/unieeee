@@ -298,7 +298,9 @@ public class CatalogSectionSeatOverlay {
             status,
             base.cancelReason(),
             base.schedules(),
-            base.lecturerDisplayName()
+            base.lecturerDisplayName(),
+            base.allowedFaculties(),
+            base.allowedCohorts()
         );
     }
 

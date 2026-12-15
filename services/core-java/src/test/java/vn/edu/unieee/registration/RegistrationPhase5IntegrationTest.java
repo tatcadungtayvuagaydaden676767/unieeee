@@ -1,8 +1,10 @@
 package vn.edu.unieee.registration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -20,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.modulith.test.AssertablePublishedEvents;
@@ -40,9 +44,12 @@ import vn.edu.unieee.catalog.dto.AddCoursePrerequisiteRequest;
 import vn.edu.unieee.catalog.dto.CreateAcademicTermRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseSectionRequest;
+import vn.edu.unieee.catalog.dto.AddCurriculumCourseRequest;
+import vn.edu.unieee.catalog.dto.CreateCurriculumRequest;
 import vn.edu.unieee.catalog.dto.CreateMajorRequest;
 import vn.edu.unieee.catalog.dto.ScheduleSlotRequest;
 import vn.edu.unieee.catalog.dto.TransitionAcademicTermStatusRequest;
+import vn.edu.unieee.registration.dto.CreateEnrollmentPolicyRequest;
 import vn.edu.unieee.registration.event.PolicySnapshotExportedEvent;
 import vn.edu.unieee.registration.event.RegistrationWindowStatusChangedEvent;
 import vn.edu.unieee.registration.event.WishSurveyClosedEvent;
@@ -73,7 +80,7 @@ class RegistrationPhase5IntegrationTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String facultyCode = "CT";
         var faculty = catalogFacade.listFaculties().stream().filter(f -> f.code().equals(facultyCode)).findFirst().orElseThrow();
-        catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), "SE-" + suffix, "Software Engineering", 132));
+        var major = catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), "SE-" + suffix, "Software Engineering", 132));
 
         var term = catalogFacade.createTerm(new CreateAcademicTermRequest(
             "P5-" + suffix,
@@ -85,6 +92,8 @@ class RegistrationPhase5IntegrationTest {
 
         var prereqCourse = catalogFacade.createCourse(new CreateCourseRequest("PRQ-" + suffix, "Intro Programming", 3, "CT"));
         var mainCourse = catalogFacade.createCourse(new CreateCourseRequest("DAT-" + suffix, "Data Structures", 4, "CT"));
+        var curriculum = catalogFacade.createCurriculum(new CreateCurriculumRequest(major.id(), "CT11", "CT11", 2026));
+        catalogFacade.addCourseToCurriculum(curriculum.id(), new AddCurriculumCourseRequest(mainCourse.id(), (short) 1, true));
         catalogFacade.addPrerequisite(mainCourse.id(), new AddCoursePrerequisiteRequest(prereqCourse.id(), "PREREQUISITE", "D"));
 
         var lecturer = accountFacade.createLecturer(new CreateLecturerRequest(
@@ -102,12 +111,32 @@ class RegistrationPhase5IntegrationTest {
         String allWeeks = "1".repeat(20);
         var sectionMain = catalogFacade.createSection(new CreateCourseSectionRequest(
             term.id(), mainCourse.id(), lecturer.id(), "DAT-01-" + suffix, 1, 2,
-            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, allWeeks, "C2-101"))
+            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, allWeeks, "C2-101")),
+            List.of("CT", "AT"), List.of("CT11", "AT25")
         ));
 
         Jwt adminToken = adminJwt();
         Jwt k68Token = studentJwt(studentCT11.keycloakSub(), studentCT11.studentCode(), studentCT11.id());
         Jwt k69Token = studentJwt(studentCT12.keycloakSub(), studentCT12.studentCode(), studentCT12.id());
+
+        catalogFacade.publishSection(sectionMain.id());
+        var admin = jwt().jwt(adminToken).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"));
+        var younger = jwt().jwt(k69Token).authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
+        String eligible = "/api/v1/students/me/eligible-sections?termId=" + term.id();
+        String exceptions = "/api/v1/admin/sections/" + sectionMain.id() + "/exceptions";
+        String body = """
+            {"studentCode":"%s","reason":"Được phép học bổ sung"}
+            """.formatted(studentCT12.studentCode());
+        mockMvc.perform(get(eligible).with(jwt().jwt(k68Token).authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].action").value("REGISTER"));
+        mockMvc.perform(get(eligible).with(younger)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(put(exceptions).with(younger).contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(put(exceptions).with(admin).contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.studentId").value(studentCT12.id().toString()));
+        mockMvc.perform(get(eligible).with(younger)).andExpect(jsonPath("$[0].sectionId").value(sectionMain.id()));
+        mockMvc.perform(delete(exceptions + "/" + studentCT12.id()).with(admin)).andExpect(status().isNoContent());
+        mockMvc.perform(get(eligible).with(younger)).andExpect(jsonPath("$").isEmpty());
 
         // RBAC check: student cannot hit admin survey/window/policy routes
         mockMvc.perform(get("/api/v1/admin/surveys").param("termId", term.id().toString())
@@ -494,6 +523,64 @@ class RegistrationPhase5IntegrationTest {
                 .with(jwt().jwt(adminToken).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"))))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
+    @Test
+    void sharedSectionRespectsFacultyAndPriorAttempts(
+        @Autowired RegistrationFacade registration, @Autowired JdbcTemplate jdbc
+    ) throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        var term = catalogFacade.createTerm(new CreateAcademicTermRequest("SH-" + suffix, "Shared",
+            LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31)));
+        var policy = registration.createEnrollmentPolicy(new CreateEnrollmentPolicyRequest(
+            term.id(), "REPEAT", "Repeat", 0, 24, null, null, true, false, BigDecimal.ZERO,
+            false, "D", false, true, "C", 1, true, true, (short) 0, Map.of()));
+        registration.activateEnrollmentPolicy(policy.id());
+        var course = catalogFacade.createCourse(new CreateCourseRequest("SH-" + suffix, "Shared", 3, "CB"));
+        var section = catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), course.id(), null, "SH-" + suffix, 0, 40,
+            List.of(new ScheduleSlotRequest((short) 2, (short) 1, (short) 2, "1".repeat(20), "SH-" + suffix)),
+            List.of("CT", "AT"), List.of("CT11", "AT25")));
+        catalogFacade.publishSection(section.id());
+        var detail = catalogFacade.getSectionById(section.id());
+        assertThat(detail.allowedFaculties()).containsExactly("CT", "AT");
+        assertThat(detail.allowedCohorts()).containsExactly("CT11", "AT25");
+        String eligible = "/api/v1/students/me/eligible-sections?termId=" + term.id();
+        for (String code : List.of("CT11", "AT25", "DT10", "CT10", "CT12")) {
+            var faculty = catalogFacade.listFaculties().stream()
+                .filter(f -> code.startsWith(f.code())).findFirst().orElseThrow();
+            var major = catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), code + suffix, "Major", 120));
+            int year = code.equals("CT10") ? 2025 : code.equals("CT12") ? 2027 : 2026;
+            var curriculum = catalogFacade.createCurriculum(new CreateCurriculumRequest(major.id(), code, code, year));
+            catalogFacade.addCourseToCurriculum(curriculum.id(), new AddCurriculumCourseRequest(course.id(), (short) 1, false));
+            var student = accountFacade.createStudent(new CreateStudentRequest(code + suffix, code, code + suffix + "@test.edu",
+                code, faculty.code(), major.code(), BigDecimal.ZERO, false, "Password123!", year));
+            var auth = jwt().jwt(studentJwt(student.keycloakSub(), student.studentCode(), student.id()))
+                .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
+            if (code.equals("CT11") || code.equals("AT25")) {
+                mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$[0].action").value("REGISTER"));
+                continue;
+            }
+            mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$").isEmpty());
+            assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO registration.enrollments(id, term_id, student_id, section_id, course_id, action_type, status)
+                VALUES (gen_random_uuid(), ?, ?, ?, ?, 'REGISTER', 'CONFIRMED')
+                """, term.id(), student.id(), section.id(), course.id()))
+                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("Section outside");
+            accountFacade.recordCourseResult(student.id(),
+                new RecordStudentCourseResultRequest(course.id(), term.id(), BigDecimal.ZERO, "F"));
+            if (!code.equals("CT10")) {
+                mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$").isEmpty());
+                continue;
+            }
+            mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$[0].action").value("RETAKE"));
+            accountFacade.recordCourseResult(student.id(),
+                new RecordStudentCourseResultRequest(course.id(), term.id(), new BigDecimal("5"), "D"));
+            mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$[0].action").value("IMPROVE"));
+            accountFacade.recordCourseResult(student.id(),
+                new RecordStudentCourseResultRequest(course.id(), term.id(), new BigDecimal("6"), "C"));
+            mockMvc.perform(get(eligible).with(auth)).andExpect(jsonPath("$").isEmpty());
+        }
     }
 
     private static Jwt adminJwt() {

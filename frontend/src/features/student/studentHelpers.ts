@@ -8,7 +8,6 @@ import type {
   SectionStatus,
 } from '@/shared/lib/types';
 import type { BadgeTone } from '@/shared/ui/StatusBadge';
-import type { RegisterActionChoice, StudentCourseResultResponse } from '@/features/student/types';
 
 export function pickDefaultTermId(
   terms: readonly AcademicTermResponse[],
@@ -21,20 +20,6 @@ export function pickDefaultTermId(
     }
   }
   return terms[0]?.id ?? '';
-}
-
-export function suggestRegisterAction(
-  courseId: string,
-  results: readonly StudentCourseResultResponse[],
-): RegisterActionChoice {
-  const attempts = results.filter((r) => r.courseId === courseId);
-  if (attempts.length === 0) {
-    return 'REGISTER';
-  }
-  if (attempts.some((r) => r.passed)) {
-    return 'IMPROVE';
-  }
-  return 'RETAKE';
 }
 
 export function isHotPathServiceUnavailable(error: unknown): boolean {

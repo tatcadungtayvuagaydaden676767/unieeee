@@ -53,6 +53,12 @@ public class RetakeImproveRule implements EnrollmentRule {
             .sorted(Comparator.comparingInt(StudentCourseResultResponse::attemptNumber))
             .toList();
 
+        return evaluateAttempts(policy, context.action(), courseResults);
+    }
+
+    PolicyRuleOutcome evaluateAttempts(
+        EnrollmentPolicy policy, WindowEnrollmentAction action, List<StudentCourseResultResponse> courseResults
+    ) {
         Optional<StudentCourseResultResponse> firstPassing = courseResults.stream()
             .filter(StudentCourseResultResponse::passed)
             .findFirst();
@@ -61,7 +67,7 @@ public class RetakeImproveRule implements EnrollmentRule {
             .map(result -> GradeRank.fromCode(result.letterGrade()))
             .max(Comparator.comparingInt(GradeRank::getRank));
 
-        return switch (context.action()) {
+        return switch (action) {
             case REGISTER -> evaluateRegister(hasPassed, courseResults);
             case RETAKE -> evaluateRetake(hasPassed, courseResults);
             case IMPROVE -> evaluateImprove(policy, hasPassed, firstPassing.orElse(null), bestGrade.orElse(null), courseResults);
@@ -112,7 +118,7 @@ public class RetakeImproveRule implements EnrollmentRule {
         GradeRank bestGrade,
         List<StudentCourseResultResponse> courseResults
     ) {
-        if (!policy.isAllowImprovePassedCourse()) {
+        if (policy == null || !policy.isAllowImprovePassedCourse()) {
             return PolicyRuleOutcome.fail(
                 ruleCode(),
                 "IMPROVE_NOT_ALLOWED",

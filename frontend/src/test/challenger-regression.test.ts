@@ -583,6 +583,9 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         if (url.startsWith('/api/v1/policies/terms/')) {
           return problemResponse(404, 'ACTIVE_POLICY_NOT_FOUND', 'No active policy');
         }
+        if (url.startsWith('/api/v1/students/me/eligible-sections?')) {
+          return jsonResponse([{ sectionId: 101, action: 'REGISTER' }]);
+        }
         if (url.startsWith('/api/v1/sections?')) {
           return jsonResponse([
             {
@@ -765,6 +768,9 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         if (url.startsWith('/api/v1/policies/terms/')) {
           return problemResponse(404, 'ACTIVE_POLICY_NOT_FOUND', 'No policy');
         }
+        if (url.startsWith('/api/v1/students/me/eligible-sections?')) {
+          return jsonResponse([{ sectionId: 101, action: 'REGISTER' }]);
+        }
         if (url.startsWith('/api/v1/sections?')) {
           return jsonResponse([
             {
@@ -878,6 +884,9 @@ describe('Gate 2 Empirical Challenger Probes', () => {
         }
         if (url.startsWith('/api/v1/policies/terms/')) {
           return problemResponse(404, 'ACTIVE_POLICY_NOT_FOUND', 'No policy');
+        }
+        if (url.startsWith('/api/v1/students/me/eligible-sections?')) {
+          return jsonResponse([{ sectionId: 101, action: 'REGISTER' }]);
         }
         if (url.startsWith('/api/v1/sections?')) {
           return jsonResponse([

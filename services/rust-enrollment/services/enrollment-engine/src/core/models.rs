@@ -2,7 +2,7 @@ use crate::core::ports::KafkaPartitionOffset;
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::time::Duration;
 use thiserror::Error;
@@ -11,6 +11,7 @@ use unieee_domain::{
     GateState, GradeRank, HotPathEnrollmentState, PolicySnapshotPayload, PrerequisiteRelationType,
     RuleErrorCode, ScheduleBitmask, SectionId, SectionStatus, StudentId, TermId, WindowId,
 };
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -188,9 +189,39 @@ pub struct EventStatusRecord {
     pub updated_at: DateTime<Utc>,
 }
 
+/// Indexed per curriculum, not per student/section combination.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectionAccess {
+    pub revision: i64,
+    pub curricula: HashMap<StudentId, Uuid>,
+    pub sections: HashMap<Uuid, HashMap<SectionId, bool>>,
+    pub exceptions: HashSet<(StudentId, SectionId)>,
+}
+
+impl SectionAccess {
+    pub fn permits(
+        &self,
+        student: StudentId,
+        section: SectionId,
+        action: EnrollmentAction,
+    ) -> bool {
+        self.exceptions.contains(&(student, section))
+            || self
+                .curricula
+                .get(&student)
+                .and_then(|id| self.sections.get(id))
+                .and_then(|sections| sections.get(&section))
+                .is_some_and(|repeat_only| {
+                    !repeat_only
+                        || matches!(action, EnrollmentAction::Retake | EnrollmentAction::Improve)
+                })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreloadDataset {
+    pub access: SectionAccess,
     pub term_id: TermId,
     pub term_code: String,
     pub checkpoint_seq: i64,

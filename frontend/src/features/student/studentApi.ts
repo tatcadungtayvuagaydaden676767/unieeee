@@ -16,6 +16,7 @@ import type {
   EnrollmentResponse,
   EnrollmentStatusResponse,
   MyEnrollmentsResponse,
+  RegisterActionChoice,
   RegisterSectionRequest,
   SectionSeatResponse,
   StudentCourseResultResponse,
@@ -30,6 +31,7 @@ export interface StudentApi {
   getAcademicTerms: () => Promise<AcademicTermResponse[]>;
   getMyResults: () => Promise<StudentCourseResultResponse[]>;
   getActivePolicy: (termId: string) => Promise<EnrollmentPolicyResponse | null>;
+  getEligibleSections: (termId: string) => Promise<Map<number, RegisterActionChoice>>;
   getSectionsByTerm: (termId: string) => Promise<CourseSectionSummaryResponse[]>;
   getSectionDetail: (sectionId: number) => Promise<CourseSectionDetailResponse>;
   getCoursePrerequisites: (courseId: string) => Promise<CoursePrerequisiteResponse[]>;
@@ -84,6 +86,13 @@ export function createStudentApi(client: ApiClient): StudentApi {
         }
         throw err;
       }
+    },
+
+    async getEligibleSections(termId: string) {
+      const rows = await client.request<{ sectionId: number; action: RegisterActionChoice }[]>(
+        `/api/v1/students/me/eligible-sections?termId=${encodeURIComponent(termId)}`,
+      );
+      return new Map(rows.map(({ sectionId, action }) => [sectionId, action]));
     },
 
     getSectionsByTerm(termId: string) {

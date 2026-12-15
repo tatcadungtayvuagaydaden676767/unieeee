@@ -100,6 +100,8 @@ export interface CourseSectionSummaryResponse {
 }
 
 export interface CourseSectionDetailResponse extends CourseSectionSummaryResponse {
+  allowedFaculties?: string[];
+  allowedCohorts?: string[];
   scheduleBitmaskHex: string;
   cancelReason: string | null;
   schedules: ScheduleSlotResponse[];

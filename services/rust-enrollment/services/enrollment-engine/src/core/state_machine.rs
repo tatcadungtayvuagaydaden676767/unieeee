@@ -3,8 +3,8 @@ use crate::core::models::{
     ActiveEnrollment, BootstrapOptions, BootstrapReport, BootstrapSourceKind,
     CoursePrerequisiteEdge, DeltaOutcome, EngineError, EngineReadiness, EngineRuntimeOptions,
     EnrollmentAccepted, EventStatusRecord, NodeRole, PreloadDataset, PreloadSummarySnapshot,
-    ReplayEventRecord, RevertOutcome, SectionMeta, SectionSeatView, StudentEnrollmentItemView,
-    StudentEnrollmentsView, StudentState, SweepReport,
+    ReplayEventRecord, RevertOutcome, SectionAccess, SectionMeta, SectionSeatView,
+    StudentEnrollmentItemView, StudentEnrollmentsView, StudentState, SweepReport,
 };
 use crate::core::ports::{
     CommandPublisher, EventStatusCacheReader, EventStatusFallbackStore, FallbackEventLogSource,
@@ -251,6 +251,7 @@ impl IdempotencyCache {
 
 pub struct EnrollmentEngine {
     catalog: ArcSwap<TermCatalog>,
+    access: ArcSwap<SectionAccess>,
     students: ShardedMap<StudentId, StudentState>,
     event_index: ShardedMap<EventId, EventStatusRecord>,
     policy_state: ArcSwap<PolicyState>,
@@ -309,6 +310,7 @@ impl EnrollmentEngine {
         );
         Self {
             catalog: ArcSwap::from_pointee(TermCatalog::empty()),
+            access: ArcSwap::from_pointee(SectionAccess::default()),
             students: ShardedMap::new(),
             event_index: ShardedMap::new(),
             policy_state: ArcSwap::from_pointee(PolicyState {
@@ -469,6 +471,14 @@ impl EnrollmentEngine {
         }
     }
 
+    pub fn access_revision(&self) -> i64 {
+        self.access.load().revision
+    }
+
+    pub fn replace_access(&self, access: SectionAccess) {
+        self.access.store(Arc::new(access));
+    }
+
     pub fn hydrate_from_dataset(
         &self,
         dataset: PreloadDataset,
@@ -530,6 +540,7 @@ impl EnrollmentEngine {
             sub_to_student,
         });
 
+        self.replace_access(dataset.access);
         self.catalog.store(catalog);
         self.policy_state.store(Arc::new(PolicyState {
             policy: dataset.policy,
@@ -875,6 +886,12 @@ impl EnrollmentEngine {
                     &section_meta.course_code,
                     action,
                 )?;
+                if !self.access.load().permits(student_id, section_id, action) {
+                    return Err(RuleViolation::new(
+                        RuleErrorCode::SectionNotEligible,
+                        "Lớp ngoài chương trình đào tạo, khoa hoặc khóa được phép.",
+                    ));
+                }
                 evaluate_prerequisites(&policy_state.policy, student, prereqs, action)?;
                 evaluate_credit_limit(&policy_state.policy, student, section_meta.credits, action)?;
                 evaluate_schedule_conflict(
@@ -2363,6 +2380,7 @@ impl EnrollmentEngine {
 
         let policy_state = self.policy_state.load();
         Ok(PreloadDataset {
+            access: self.access.load_full().as_ref().clone(),
             term_id: catalog.term_id,
             term_code: catalog.term_code.clone(),
             checkpoint_seq: self.checkpoint_seq(),

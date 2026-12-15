@@ -33,6 +33,7 @@ services:
       - ../../services/core-java/src/main/resources/db/migration/V004__init_registration_schema.sql:/docker-entrypoint-initdb.d/04-registration.sql:ro
       - ../../services/core-java/src/main/resources/db/migration/V005__init_registration_survey_policy_window.sql:/docker-entrypoint-initdb.d/05-registration-policy.sql:ro
       - ../../services/core-java/src/main/resources/db/migration/V006__kma_faculties_and_recycle_bin.sql:/docker-entrypoint-initdb.d/06-kma.sql:ro
+      - ../../services/core-java/src/main/resources/db/migration/V008__section_access.sql:/docker-entrypoint-initdb.d/08-access.sql:ro
     networks:
       - bench_net
     healthcheck:

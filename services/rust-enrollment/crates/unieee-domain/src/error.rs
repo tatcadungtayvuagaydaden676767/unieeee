@@ -44,6 +44,7 @@ pub enum RuleErrorCode {
     // Section capacity & state machine
     SectionNotFound,
     SectionNotOpen,
+    SectionNotEligible,
     SectionFull,
     SeatCapacityOverflow,
     NotEnrolledInSection,
@@ -96,6 +97,7 @@ impl RuleErrorCode {
             Self::ScheduleConflict => "SCHEDULE_CONFLICT",
             Self::BufferGapViolation => "BUFFER_GAP_VIOLATION",
             Self::SectionNotFound => "SECTION_NOT_FOUND",
+            Self::SectionNotEligible => "SECTION_NOT_ELIGIBLE",
             Self::SectionNotOpen => "SECTION_NOT_OPEN",
             Self::SectionFull => "SECTION_FULL",
             Self::SeatCapacityOverflow => "SEAT_CAPACITY_OVERFLOW",

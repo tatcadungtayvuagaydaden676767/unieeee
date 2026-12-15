@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SectionExceptions } from './components/SectionExceptions';
 import AdminOperationsPage from '@/features/admin/operations/AdminOperationsPage';
 import { AuthProvider, SESSION_STORAGE_KEY } from '@/shared/auth/AuthContext';
 import type { AuthSession } from '@/shared/auth/types';
@@ -204,6 +205,23 @@ describe('AdminOperationsPage', () => {
     sessionStorage.clear();
   });
 
+  it('grants and revokes access to one section by student code', async () => {
+    const user = userEvent.setup();
+    const grant = { studentId: 's2', studentCode: 'CT1002', fullName: 'Trần Anh', reason: 'Học bổ sung' };
+    const request = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(grant).mockResolvedValueOnce(undefined);
+    render(<SectionExceptions api={{ request }} sectionId={101} />);
+    await user.type(screen.getByLabelText('Mã sinh viên'), grant.studentCode);
+    await user.type(screen.getByLabelText('Lý do cấp ngoại lệ'), grant.reason);
+    await user.click(screen.getByRole('button', { name: 'Cấp ngoại lệ' }));
+    expect(request).toHaveBeenCalledWith('/api/v1/admin/sections/101/exceptions', {
+      method: 'PUT', body: { studentCode: grant.studentCode, reason: grant.reason },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Thu hồi ngoại lệ của CT1002' }));
+    expect(request).toHaveBeenCalledWith('/api/v1/admin/sections/101/exceptions/s2', { method: 'DELETE' });
+    await screen.findByText(/Đã thu hồi ngoại lệ của CT1002/);
+    expect(screen.queryByText('CT1002 · Trần Anh')).not.toBeInTheDocument();
+  });
+
   it('supports section create, edit, publish, cancel (with required reason), and roster + WeeklyTimetableGrid inspection', async () => {
     const user = userEvent.setup();
     const sectionsStore = INITIAL_SECTIONS.map((s) => ({ ...s, schedules: [...s.schedules] }));
@@ -223,10 +241,13 @@ describe('AdminOperationsPage', () => {
         return jsonResponse(INITIAL_SURVEYS);
       }
 
+      if (url.endsWith('/exceptions') && method === 'GET') return jsonResponse([]);
       if (url === '/api/v1/sections' && method === 'POST') {
         const body = JSON.parse(String(init?.body));
         const created = {
           id: 102,
+          allowedFaculties: body.allowedFaculties,
+          allowedCohorts: body.allowedCohorts,
           termId: body.termId,
           courseId: body.courseId,
           courseCode: 'CS201',
@@ -308,6 +329,9 @@ describe('AdminOperationsPage', () => {
     const createForm = screen.getByRole('form', { name: 'Biểu mẫu tạo lớp học phần' });
 
     await user.type(within(createForm).getByLabelText('Mã lớp học phần'), 'CS201-02');
+    for (const name of ['CT', 'AT', 'CT11', 'AT25']) {
+      fireEvent.click(within(createForm).getByText(name));
+    }
     await user.type(within(createForm).getByLabelText('Phòng học khung giờ 1'), 'B1-202');
 
     // Toggle week 16 chip on, then apply preset Tuần 1–20
@@ -347,6 +371,8 @@ describe('AdminOperationsPage', () => {
     const editForm = await screen.findByRole('form', {
       name: 'Biểu mẫu chỉnh sửa lớp CS201-02',
     });
+    expect(within(editForm).getByLabelText('Khoa được phép')).toHaveValue('CT, AT');
+    expect(within(editForm).getByLabelText('Khóa được phép')).toHaveValue('CT11, AT25');
     const maxCapInput = within(editForm).getByLabelText('Sĩ số tối đa');
     await user.clear(maxCapInput);
     await user.type(maxCapInput, '65');

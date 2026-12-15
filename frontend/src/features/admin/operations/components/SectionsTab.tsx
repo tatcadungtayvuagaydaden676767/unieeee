@@ -1,3 +1,5 @@
+import { ScopeChoices } from '../../IntakeFields';
+import { SectionExceptions } from './SectionExceptions';
 import { TeachingPanel } from '@/features/teaching/TeachingPanel';
 import { TermSchedule } from '@/features/teaching/TermSchedule';
 import { lecturerName, suggestSlots, timetableConstraints } from '@/features/teaching/scheduling';
@@ -59,6 +61,8 @@ type FormMode =
   | { kind: 'create' }
   | { kind: 'edit'; section: CourseSectionSummaryResponse };
 
+const scopeCodes = (text: string) => text.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+
 const WEEK_INDICES = Array.from({ length: 20 }, (_, idx) => idx);
 
 export function SectionsTab({
@@ -80,6 +84,8 @@ export function SectionsTab({
   const [formLecturerId, setFormLecturerId] = useState('');
   const [formMinCapacity, setFormMinCapacity] = useState('10');
   const [formMaxCapacity, setFormMaxCapacity] = useState('50');
+  const [faculties, setFaculties] = useState('');
+  const [cohorts, setCohorts] = useState('');
   const [formSlots, setFormSlots] = useState<ScheduleSlotRequest[]>([createDefaultScheduleSlot()]);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
   const [formLoadingDetail, setFormLoadingDetail] = useState(false);
@@ -164,6 +170,8 @@ export function SectionsTab({
     setFormMode({ kind: 'create' });
     setFormCourseId(suggested?.id ?? courses[0]?.id ?? '');
     setFormSectionCode('');
+    setFaculties('');
+    setCohorts('');
     setFormLecturerId('');
     setFormMinCapacity('10');
     setFormMaxCapacity('50');
@@ -186,6 +194,8 @@ export function SectionsTab({
     setActionNotice(null);
 
     if (selectedDetail && selectedDetail.id === section.id) {
+      setFaculties(selectedDetail.allowedFaculties?.join(', ') ?? '');
+      setCohorts(selectedDetail.allowedCohorts?.join(', ') ?? '');
       setFormSlots(
         selectedDetail.schedules.length > 0
           ? selectedDetail.schedules.map((s) => ({
@@ -203,6 +213,8 @@ export function SectionsTab({
     setFormLoadingDetail(true);
     try {
       const detail = await fetchSectionDetail(api, section.id);
+      setFaculties(detail.allowedFaculties?.join(', ') ?? '');
+      setCohorts(detail.allowedCohorts?.join(', ') ?? '');
       setFormSlots(
         detail.schedules.length > 0
           ? detail.schedules.map((s) => ({
@@ -347,6 +359,8 @@ export function SectionsTab({
           sectionCode: formSectionCode.trim(),
           minCapacity: validated.minCap,
           maxCapacity: validated.maxCap,
+          allowedFaculties: scopeCodes(faculties),
+          allowedCohorts: scopeCodes(cohorts),
           scheduleSlots: validated.slots,
         });
         setActionNotice(`Đã tạo lớp học phần ${saved.sectionCode} thành công.`);
@@ -356,6 +370,8 @@ export function SectionsTab({
           lecturerId: formLecturerId ? formLecturerId : null,
           minCapacity: validated.minCap,
           maxCapacity: validated.maxCap,
+          allowedFaculties: scopeCodes(faculties),
+          allowedCohorts: scopeCodes(cohorts),
           scheduleSlots: validated.slots,
         });
         setActionNotice(`Đã cập nhật lớp học phần ${saved.sectionCode}.`);
@@ -648,6 +664,29 @@ export function SectionsTab({
                     onChange={(event) => setFormMaxCapacity(event.target.value)}
                   />
                 </label>
+              </div>
+
+              <div className="admin-ops-slot-card">
+                <h3>Đối tượng đăng ký</h3>
+                <p className="text-muted">
+                  Để trống để không giới hạn khoa hoặc khóa. Chọn nhiều khoa để mở lớp học chung.
+                  Sinh viên vẫn cần có môn trong chương trình đào tạo.
+                </p>
+                <label className="field-group">
+                  <span className="field-label">Khoa được phép</span>
+                  <input className="input" value={faculties} placeholder="Ví dụ CT, AT"
+                    onChange={(event) => setFaculties(event.target.value)} />
+                </label>
+                <ScopeChoices facultyOnly value={faculties} onChange={setFaculties} />
+                <label className="field-group">
+                  <span className="field-label">Khóa được phép</span>
+                  <input className="input" value={cohorts} placeholder="Ví dụ CT11, AT25"
+                    onChange={(event) => setCohorts(event.target.value)} />
+                </label>
+                <ScopeChoices value={cohorts} onChange={setCohorts} />
+                <span className="text-muted">
+                  Khóa trước cùng khoa được học lại hoặc cải thiện nếu đủ điều kiện của đợt đăng ký.
+                </span>
               </div>
 
               <fieldset className="admin-ops-slot-list" disabled={scheduleLocked}
@@ -1108,6 +1147,12 @@ export function SectionsTab({
                   </span>
                 </div>
               </div>
+
+              <div>
+                <strong>Khoa </strong>{selectedDetail.allowedFaculties?.join(', ') || 'Không giới hạn'}
+                {' · '}<strong>Khóa </strong>{selectedDetail.allowedCohorts?.join(', ') || 'Không giới hạn'}
+              </div>
+              <SectionExceptions key={selectedDetail.id} api={api} sectionId={selectedDetail.id} />
 
               {selectedDetail.cancelReason ? (
                 <div className="notice-banner notice-banner-warn">

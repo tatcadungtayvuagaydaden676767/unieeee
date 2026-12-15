@@ -46,7 +46,6 @@ import {
   getSseStatusTone,
   isHotPathServiceUnavailable,
   pickDefaultTermId,
-  suggestRegisterAction,
   translateSseStatusVi,
 } from '@/features/student/studentHelpers';
 import type {
@@ -61,12 +60,6 @@ import type {
 import '@/features/student/student.css';
 
 type SectionFilterMode = 'ALL' | 'OPEN' | 'ENROLLED';
-
-const ACTION_CHOICES: readonly { value: RegisterActionChoice; label: string }[] = [
-  { value: 'REGISTER', label: 'Đăng ký mới' },
-  { value: 'RETAKE', label: 'Học lại' },
-  { value: 'IMPROVE', label: 'Cải thiện' },
-];
 
 export default function StudentEnrollmentPage() {
   const apiClient = useApiClient();
@@ -114,7 +107,8 @@ export default function StudentEnrollmentPage() {
   const [params] = useSearchParams();
   const [searchText, setSearchText] = useState(params.get('q') ?? '');
   const [filterMode, setFilterMode] = useState<SectionFilterMode>('ALL');
-  const [actionChoices, setActionChoices] = useState<Record<number, RegisterActionChoice>>({});
+  const [eligible, setEligible] = useState(new Map<number, RegisterActionChoice>());
+  const [reload, setReload] = useState(0);
   const [pendingSectionIds, setPendingSectionIds] = useState<Record<number, boolean>>({});
   const [probingEventIds, setProbingEventIds] = useState<Record<string, boolean>>({});
   const [actionError, setActionError] = useState<unknown>(null);
@@ -234,6 +228,9 @@ export default function StudentEnrollmentPage() {
 
     setStage2Loading(true);
     setStage2LoadedTermId('');
+    setEligible(new Map());
+    setSections([]);
+    setEnrollmentsMap({});
     setStage2Error(null);
     setActionError(null);
     setHotPathDegraded(false);
@@ -266,9 +263,14 @@ export default function StudentEnrollmentPage() {
             timetable,
           }));
 
-      const [policyRes, sectionsRes, enrollmentOutcome] = await Promise.all([
+      const [policyRes, sectionsRes, access, enrollmentOutcome] = await Promise.all([
         studentApi.getActivePolicy(selectedTermId),
         studentApi.getSectionsByTerm(selectedTermId),
+        studentApi.getEligibleSections(selectedTermId).catch((error) => {
+          // A failed eligibility lookup must not prevent dropping an existing enrollment.
+          if (active) setStage2Error(error);
+          return new Map<number, RegisterActionChoice>();
+        }),
         hotOrWarmPromise,
       ]);
 
@@ -277,6 +279,7 @@ export default function StudentEnrollmentPage() {
       }
 
       setPolicy(policyRes);
+      setEligible(access);
       setSections(sectionsRes);
 
       const initialSeats: Record<number, LiveSeatState> = {};
@@ -349,7 +352,7 @@ export default function StudentEnrollmentPage() {
     return () => {
       active = false;
     };
-  }, [selectedTerm, selectedTermId, studentApi]);
+  }, [selectedTerm, selectedTermId, studentApi, reload]);
 
   // Stage 3: Preload enrolled sections' details in parallel for immediate Bitmask conflict preview
   const activeEnrolledSectionIds = useMemo(() => {
@@ -405,11 +408,14 @@ export default function StudentEnrollmentPage() {
     };
   }, [activeEnrolledIdsKey, studentApi]);
 
-  // Visible sections (filter out DRAFT)
-  const visibleSections = useMemo(
-    () => sections.filter((s) => s.status !== 'DRAFT'),
-    [sections],
-  );
+  // Existing reservations must remain visible and droppable after access is revoked.
+  const visibleSections = useMemo(() => {
+    const held = new Set(activeEnrolledSectionIds);
+    const heldCourses = new Set(activeEnrolledSectionIds.map((id) => enrollmentsMap[id].courseId));
+    return sections.filter((s) => held.has(s.id) || (
+      s.status !== 'DRAFT' && eligible.has(s.id) && !heldCourses.has(s.courseId)
+    ));
+  }, [sections, eligible, activeEnrolledSectionIds, enrollmentsMap]);
 
   const visibleSectionIdsKey = useMemo(
     () =>
@@ -657,8 +663,8 @@ export default function StudentEnrollmentPage() {
 
   const handleRegister = useCallback(
     async (section: CourseSectionSummaryResponse) => {
-      const action =
-        actionChoices[section.id] ?? suggestRegisterAction(section.courseId, results);
+      const action = eligible.get(section.id);
+      if (!action) return;
       const requestGen = termGenerationRef.current;
       setActionError(null);
       setPendingSectionIds((prev) => ({ ...prev, [section.id]: true }));
@@ -738,7 +744,7 @@ export default function StudentEnrollmentPage() {
         setPendingSectionIds((prev) => ({ ...prev, [section.id]: false }));
       }
     },
-    [actionChoices, results, studentApi],
+    [eligible, studentApi],
   );
 
   const handleDrop = useCallback(
@@ -961,7 +967,7 @@ export default function StudentEnrollmentPage() {
     if (inspectedSectionId !== null) inspector.current?.scrollIntoView?.({ block: 'start' });
   }, [inspectedSectionId]);
 
-  const canMutateHotPath = isRegistrationOpen && !hotPathDegraded && gateState === 'OPEN';
+  const canMutateHotPath = stage2LoadedTermId === selectedTermId && isRegistrationOpen && !hotPathDegraded && gateState === 'OPEN';
 
   return (
     <div className="student-stack enrollment-page">
@@ -995,11 +1001,11 @@ export default function StudentEnrollmentPage() {
             <button
               type="button"
               className="btn"
-              onClick={() => void resyncHotPath(selectedTermId)}
+              onClick={() => setReload((value) => value + 1)}
               disabled={stage2Loading}
             >
               <RefreshCwIcon />
-              Đồng bộ sĩ số
+              Cập nhật lớp và sĩ số
             </button>
           ) : null}
         </div>
@@ -1216,7 +1222,7 @@ export default function StudentEnrollmentPage() {
           <div>
             <h2 style={{ margin: 0 }}>Danh sách lớp học phần</h2>
             <p className="page-subtitle tabular-nums">
-              Hiển thị {filteredSections.length} / {visibleSections.length} lớp học phần.
+              Hiển thị {filteredSections.length} / {visibleSections.length} lớp phù hợp hoặc đã đăng ký.
             </p>
           </div>
 
@@ -1240,7 +1246,7 @@ export default function StudentEnrollmentPage() {
                 onChange={(e) => setFilterMode(e.target.value as SectionFilterMode)}
                 aria-label="Lọc danh sách lớp học phần"
               >
-                <option value="ALL">Tất cả lớp</option>
+                <option value="ALL">Tất cả lớp phù hợp</option>
                 <option value="OPEN">Chỉ lớp đang mở</option>
                 <option value="ENROLLED">Lớp đã đăng ký</option>
               </select>
@@ -1285,12 +1291,11 @@ export default function StudentEnrollmentPage() {
                       enrolledRecord.status === 'DROP_PENDING' ||
                       enrolledRecord.status === 'ADMIN_OVERRIDE');
 
-                  const chosenAction =
-                    actionChoices[sec.id] ?? suggestRegisterAction(sec.courseId, results);
+                  const chosenAction = eligible.get(sec.id);
                   const isMutating = Boolean(pendingSectionIds[sec.id]);
                   const sectionIsOpen = sec.status === 'OPEN';
                   const disableRegister =
-                    !sectionIsOpen || !canMutateHotPath || Boolean(isActivelyEnrolled) || isMutating || availableSeats <= 0;
+                    !chosenAction || !sectionIsOpen || !canMutateHotPath || Boolean(isActivelyEnrolled) || isMutating || availableSeats <= 0;
                   const disableDrop =
                     !sectionIsOpen ||
                     !canMutateHotPath ||
@@ -1330,25 +1335,7 @@ export default function StudentEnrollmentPage() {
                         />
                       </td>
                       <td>
-                        <select
-                          className="select"
-                          style={{ padding: '0.25rem 0.45rem', fontSize: '0.82rem' }}
-                          aria-label={`Chọn hình thức đăng ký cho ${sec.sectionCode}`}
-                          value={chosenAction}
-                          disabled={!sectionIsOpen || Boolean(isActivelyEnrolled)}
-                          onChange={(e) =>
-                            setActionChoices((prev) => ({
-                              ...prev,
-                              [sec.id]: e.target.value as RegisterActionChoice,
-                            }))
-                          }
-                        >
-                          {ACTION_CHOICES.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        {translateActionType(enrolledRecord?.action ?? chosenAction ?? '')}
                       </td>
                       <td>
                         <div className="section-action-cell">

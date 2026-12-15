@@ -1093,6 +1093,10 @@ async fn end_to_end_engine_to_writer_revert_and_confirm_loop_preserves_zero_over
     };
 
     let dataset = PreloadDataset {
+        access: enrollment_engine::core::SectionAccess {
+            exceptions: [(s1, sec_ok), (s2, sec_full_in_pg)].into(),
+            ..Default::default()
+        },
         term_id,
         term_code: "2026-1".to_owned(),
         checkpoint_seq: 0,

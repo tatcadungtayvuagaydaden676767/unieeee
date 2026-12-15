@@ -130,7 +130,21 @@ async fn main() -> anyhow::Result<()> {
                     Arc::clone(&engine_bootstrap),
                     supervisor_shutdown.clone(),
                 );
-                let _ = supervisor_shutdown.changed().await;
+                // Covers both nodes, including recovery from a stale disk snapshot.
+                let mut refresh = tokio::time::interval(Duration::from_secs(1));
+                refresh.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    tokio::select! {
+                        _ = supervisor_shutdown.changed() => break,
+                        _ = refresh.tick() => {
+                            match pg_adapter.refreshed_access(report.term_id, engine_bootstrap.access_revision()).await {
+                                Ok(Some(access)) => engine_bootstrap.replace_access(access),
+                                Ok(None) => {}
+                                Err(err) => warn!(error = %err, "failed to refresh section access"),
+                            }
+                        }
+                    }
+                }
                 let _ = pubsub_handle.await;
                 let _ = kafka_handle.await;
             }

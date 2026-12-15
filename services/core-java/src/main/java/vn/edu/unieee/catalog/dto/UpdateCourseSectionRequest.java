@@ -15,8 +15,14 @@ public record UpdateCourseSectionRequest(
     int maxCapacity,
 
     List<@Valid ScheduleSlotRequest> scheduleSlots,
-    Boolean unassignLecturer
+    Boolean unassignLecturer,
+    List<String> allowedFaculties,
+    List<String> allowedCohorts
 ) {
+    public UpdateCourseSectionRequest(UUID lecturerId, int min, int max, List<ScheduleSlotRequest> slots, Boolean unassign) {
+        this(lecturerId, min, max, slots, unassign, null, null);
+    }
+
     public UpdateCourseSectionRequest(UUID lecturerId, int min, int max, List<ScheduleSlotRequest> slots) {
         this(lecturerId, min, max, slots, false);
     }

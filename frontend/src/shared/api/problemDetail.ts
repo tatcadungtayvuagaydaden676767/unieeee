@@ -80,6 +80,7 @@ export const PROBLEM_ERROR_MESSAGES_VI: Record<string, string> = {
   EVENT_NOT_FOUND: 'Không tìm thấy bản ghi sự kiện đăng ký.',
   TERM_NOT_FOUND: 'Không tìm thấy học kỳ.',
   SECTION_FULL: 'Lớp học phần đã đủ sĩ số.',
+  SECTION_NOT_ELIGIBLE: 'Lớp ngoài chương trình đào tạo, khoa hoặc khóa được phép. Hãy cập nhật danh sách lớp.',
   SECTION_NOT_OPEN: 'Lớp học phần hiện không ở trạng thái mở đăng ký.',
   ALREADY_ENROLLED_IN_COURSE: 'Bạn đã đăng ký học phần này trong học kỳ hiện tại.',
   NOT_ENROLLED_IN_SECTION: 'Bạn chưa đăng ký lớp học phần này nên không thể hủy.',

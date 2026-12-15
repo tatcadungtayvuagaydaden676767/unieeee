@@ -937,7 +937,7 @@ async fn kafka_helpers_and_postgres_helpers_work() {
         .is_err());
 }
 
-/// Optional real PostgreSQL integration test against Flyway V002+V004 schemas when `TEST_DATABASE_URL` is provided.
+/// Optional real PostgreSQL integration test against a database migrated through Flyway V008 when `TEST_DATABASE_URL` is provided.
 #[tokio::test]
 async fn pg_writer_repository_real_postgres_unnest_check_and_outbox() {
     let Ok(db_url) = std::env::var("TEST_DATABASE_URL") else {
@@ -1002,6 +1002,89 @@ async fn pg_writer_repository_real_postgres_unnest_check_and_outbox() {
     .fetch_one(&pool)
     .await
     .unwrap();
+
+    // Both students study course 1. Only student 1 has an exception for course 2.
+    let major = format!("SE-{}", &term_id.simple().to_string()[16..]);
+    sqlx::query(
+        "WITH m AS (
+            INSERT INTO catalog.majors(id, faculty_id, code, name, total_required_credits)
+            SELECT gen_random_uuid(), id, $1, 'Test Major', 120 FROM catalog.faculties WHERE code = 'CT'
+            RETURNING id
+         ), c AS (
+            INSERT INTO catalog.curricula(id, major_id, cohort_code, name)
+            SELECT gen_random_uuid(), id, 'CT11', 'Test Curriculum' FROM m RETURNING id
+         )
+         INSERT INTO catalog.curriculum_courses(id, curriculum_id, course_id, recommended_semester)
+         SELECT gen_random_uuid(), id, $2, 1 FROM c",
+    )
+    .bind(&major)
+    .bind(course1_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    for student in [student1_id, student2_id] {
+        sqlx::query(
+            "INSERT INTO account.students(id, student_code, full_name, email, cohort_code, faculty_code, major_code)
+             VALUES ($1, $2, 'Test Student', $3, 'CT11', 'CT', $4)",
+        )
+        .bind(student)
+        .bind(student.simple().to_string())
+        .bind(format!("{student}@example.edu"))
+        .bind(&major)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO registration.section_exceptions(section_id, student_id, reason, granted_by)
+         VALUES ($1, $2, 'Approved', 'admin'), ($1, $3, 'Temporary', 'admin')",
+    )
+    .bind(sec2_id)
+    .bind(student1_id)
+    .bind(student2_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let adapter =
+        enrollment_engine::adapters::postgres::PgPreloadAndReplayAdapter::from_pool(pool.clone());
+    let term = TermId::from_uuid(term_id);
+    let original = adapter.refreshed_access(term, 0).await.unwrap().unwrap();
+    let second = StudentId::from_uuid(student2_id);
+    let section = SectionId::try_from_pg(sec2_id).unwrap();
+    assert!(original.permits(second, section, EnrollmentAction::Register));
+    sqlx::query(
+        "DELETE FROM registration.section_exceptions WHERE section_id = $1 AND student_id = $2",
+    )
+    .bind(sec2_id)
+    .bind(student2_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let refreshed = adapter
+        .refreshed_access(term, original.revision)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!refreshed.permits(second, section, EnrollmentAction::Register));
+    assert!(refreshed.permits(
+        second,
+        SectionId::try_from_pg(sec1_id).unwrap(),
+        EnrollmentAction::Register
+    ));
+    let revoked = EnrollmentCommandEvent::new(
+        EventId::new_v7(),
+        term,
+        second,
+        section,
+        CourseId::from_uuid(course2_id),
+        EnrollmentAction::Register,
+        1,
+        now,
+    );
+    assert!(matches!(
+        repo.commit_or_reject_isolated(&revoked, now).await.unwrap(),
+        SingleEventOutcome::Rejected(ref r) if r.reason_code == RuleErrorCode::SectionNotEligible
+    ));
 
     // 1. Fast-path UNNEST batch commit
     let ev1 = EnrollmentCommandEvent::new(

@@ -344,7 +344,20 @@ pub fn make_dataset(
 ) -> PreloadDataset {
     let policy = make_default_policy(term_id, now);
     let active_window_id = policy.windows.first().and_then(|w| w.id);
+    let curriculum = uuid::Uuid::new_v4();
     PreloadDataset {
+        access: enrollment_engine::core::SectionAccess {
+            curricula: students
+                .iter()
+                .map(|s| (s.student_id, curriculum))
+                .collect(),
+            sections: [(
+                curriculum,
+                sections.iter().map(|s| (s.section_id, false)).collect(),
+            )]
+            .into(),
+            ..Default::default()
+        },
         term_id,
         term_code: "2026-1".to_owned(),
         checkpoint_seq: 100,

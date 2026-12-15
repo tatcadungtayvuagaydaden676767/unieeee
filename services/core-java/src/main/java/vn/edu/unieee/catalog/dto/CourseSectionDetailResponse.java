@@ -20,7 +20,9 @@ public record CourseSectionDetailResponse(
     String status,
     String cancelReason,
     List<ScheduleSlotResponse> schedules,
-    String lecturerDisplayName
+    String lecturerDisplayName,
+    List<String> allowedFaculties,
+    List<String> allowedCohorts
 ) {
     public CourseSectionDetailResponse(
         Long id,
@@ -40,6 +42,6 @@ public record CourseSectionDetailResponse(
         String cancelReason,
         List<ScheduleSlotResponse> schedules
     ) {
-        this(id, termId, courseId, courseCode, courseName, credits, lecturerId, sectionCode, minCapacity, maxCapacity, enrolledCount, availableSeats, scheduleBitmaskHex, status, cancelReason, schedules, null);
+        this(id, termId, courseId, courseCode, courseName, credits, lecturerId, sectionCode, minCapacity, maxCapacity, enrolledCount, availableSeats, scheduleBitmaskHex, status, cancelReason, schedules, null, List.of(), List.of());
     }
 }

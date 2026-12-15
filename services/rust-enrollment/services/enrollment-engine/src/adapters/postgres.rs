@@ -1,7 +1,7 @@
 use crate::core::{
     ActiveEnrollment, CoursePrerequisiteEdge, EventStatusFallbackStore, FallbackEventLogSource,
-    PreloadDataset, PreloadSource, ReplayEventRecord, SectionMeta, StudentCourseAttempt,
-    StudentState,
+    PreloadDataset, PreloadSource, ReplayEventRecord, SectionAccess, SectionMeta,
+    StudentCourseAttempt, StudentState,
 };
 use async_trait::async_trait;
 use chrono::Utc;
@@ -42,6 +42,67 @@ impl PgPreloadAndReplayAdapter {
     pub fn from_pool(pool: PgPool) -> Self {
         Self { pool }
     }
+
+    pub async fn refreshed_access(
+        &self,
+        term: TermId,
+        revision: i64,
+    ) -> Result<Option<SectionAccess>, sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            .execute(&mut *tx)
+            .await?;
+        let current = access_revision(&mut tx).await?;
+        let result = if current == revision {
+            None
+        } else {
+            Some(load_access(&mut tx, term, current).await?)
+        };
+        tx.commit().await?;
+        Ok(result)
+    }
+}
+
+async fn access_revision(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT revision FROM registration.access_revision")
+        .fetch_one(&mut **tx)
+        .await
+}
+
+async fn load_access(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    term: TermId,
+    revision: i64,
+) -> Result<SectionAccess, sqlx::Error> {
+    let mut access = SectionAccess {
+        revision,
+        ..Default::default()
+    };
+    for (student, curriculum) in sqlx::query_as::<_, (Uuid, Uuid)>(
+        "SELECT student_id, curriculum_id FROM registration.student_curricula",
+    )
+    .fetch_all(&mut **tx)
+    .await?
+    {
+        access
+            .curricula
+            .insert(StudentId::from_uuid(student), curriculum);
+    }
+    for (curriculum, section, repeat_only) in sqlx::query_as::<_, (Uuid, i64, bool)>(
+        "SELECT curriculum_id, section_id, repeat_only FROM registration.section_curricula WHERE term_id = $1",
+    ).bind(term.as_uuid()).fetch_all(&mut **tx).await? {
+        let id = SectionId::try_from_pg(section).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+        access.sections.entry(curriculum).or_default().insert(id, repeat_only);
+    }
+    for (student, section) in sqlx::query_as::<_, (Uuid, i64)>(
+        "SELECT student_id, section_id FROM registration.active_section_exceptions WHERE term_id = $1",
+    ).bind(term.as_uuid()).fetch_all(&mut **tx).await? {
+        let id = SectionId::try_from_pg(section).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+        access.exceptions.insert((StudentId::from_uuid(student), id));
+    }
+    Ok(access)
 }
 
 /// Disable SQLx statement cache because PgBouncer runs in `pool_mode = transaction`.
@@ -182,6 +243,7 @@ pub fn assemble_preload_dataset(
         .and_then(|w| w.id);
 
     Ok(PreloadDataset {
+        access: SectionAccess::default(),
         term_id,
         term_code,
         checkpoint_seq,
@@ -403,13 +465,17 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
         .await
         .map_err(|e| format!("query max seq failed: {e}"))?;
 
+        let revision = access_revision(&mut tx).await.map_err(|e| e.to_string())?;
+        let access = load_access(&mut tx, resolved_term_id, revision)
+            .await
+            .map_err(|e| e.to_string())?;
         let checkpoint_seq: i64 = seq_row.get("max_seq");
         let max_epoch: i64 = seq_row.get("max_epoch");
         tx.commit()
             .await
             .map_err(|e| format!("commit preload tx failed: {e}"))?;
 
-        assemble_preload_dataset(
+        let mut dataset = assemble_preload_dataset(
             resolved_term_id,
             resolved_term_code,
             &term_status,
@@ -422,7 +488,9 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
             &raw_students,
             &raw_results,
             &raw_enrollments,
-        )
+        )?;
+        dataset.access = access;
+        Ok(dataset)
     }
 }
 
