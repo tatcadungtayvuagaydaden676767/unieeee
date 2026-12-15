@@ -3,6 +3,7 @@ package vn.edu.unieee.administration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CreateCourseSectionRequest;
+import vn.edu.unieee.catalog.dto.UpdateCourseSectionRequest;
 import vn.edu.unieee.catalog.dto.TransitionAcademicTermStatusRequest;
 import vn.edu.unieee.common.academic.AcademicConflict;
 
@@ -22,17 +24,32 @@ import vn.edu.unieee.common.academic.AcademicConflict;
 public class TermPlanService {
     private final JdbcTemplate jdbc;
     private final CatalogFacade catalog;
+    private final RecordsService records;
 
     public record Item(UUID id, UUID curriculumId, String curriculumName, String major, String faculty,
                        String cohort, int semester, boolean mandatory, UUID courseId, String code,
-                       String name, int credits, boolean planned, List<Long> sectionIds) {}
-    public record Plan(List<Item> items, boolean activePolicy, int windows) {}
+                       String name, int credits, boolean planned, List<Long> sectionIds,
+                       int studentCount, int wishCount) {}
+    public record Plan(List<Item> items, boolean activePolicy, int windows, List<String> reservedCodes) {}
 
     // Match the same audience as registration. Repeat-only eligibility and student exceptions
     // must never make a class count as an ordinary offering for a whole cohort.
     private List<Item> items(UUID termId) {
         return jdbc.query("""
-            with coverage as (
+            with roster as (
+                select sc.curriculum_id, sc.student_id
+                from registration.student_curricula sc join account.students st on st.id=sc.student_id
+                where st.academic_status='ACTIVE'
+            ), sizes as (
+                select curriculum_id, count(distinct student_id) as students from roster group by curriculum_id
+            ), wishes as (
+                select r.curriculum_id, e.course_id, count(distinct e.student_id) as interested
+                from registration.wish_survey_campaigns c
+                join registration.wish_survey_entries e on e.campaign_id=c.id
+                join roster r on r.student_id=e.student_id
+                where c.term_id=? and c.status in ('OPEN','CLOSED')
+                group by r.curriculum_id, e.course_id
+            ), coverage as (
                 select sc.curriculum_id, s.course_id, array_agg(s.id order by s.id) as ids
                 from registration.section_curricula sc join catalog.course_sections s on s.id=sc.section_id
                 where sc.term_id=? and not sc.repeat_only and s.status in ('DRAFT','OPEN')
@@ -40,21 +57,24 @@ public class TermPlanService {
             )
             select cc.id, c.id curriculum, c.name curriculum_name, m.code major, f.code faculty,
                 c.cohort_code, cc.recommended_semester, cc.mandatory, co.id course, co.code, co.name,
-                co.credits, p.item_id is not null planned, coalesce(a.ids,'{}'::bigint[]) sections
+                co.credits, p.item_id is not null planned, coalesce(a.ids,'{}'::bigint[]) sections,
+                coalesce(sz.students,0) students, coalesce(w.interested,0) interested
             from catalog.curriculum_courses cc
             join catalog.curricula c on c.id=cc.curriculum_id and c.active and c.deleted_at is null
             join catalog.majors m on m.id=c.major_id and m.active and m.deleted_at is null
             join catalog.faculties f on f.id=m.faculty_id and f.active and f.deleted_at is null
             join catalog.courses co on co.id=cc.course_id and co.active and co.deleted_at is null
             left join catalog.term_course_plans p on p.item_id=cc.id and p.term_id=?
+            left join sizes sz on sz.curriculum_id=c.id
+            left join wishes w on w.curriculum_id=c.id and w.course_id=co.id
             left join coverage a on a.curriculum_id=c.id and a.course_id=co.id
             order by c.cohort_code desc, m.code, cc.recommended_semester, co.code
             """, (rs, row) -> new Item(rs.getObject("id", UUID.class), rs.getObject("curriculum", UUID.class),
             rs.getString("curriculum_name"), rs.getString("major"), rs.getString("faculty"),
             rs.getString("cohort_code"), rs.getInt("recommended_semester"), rs.getBoolean("mandatory"),
             rs.getObject("course", UUID.class), rs.getString("code"), rs.getString("name"),
-            rs.getInt("credits"), rs.getBoolean("planned"), Arrays.asList((Long[]) rs.getArray("sections").getArray())),
-            termId, termId);
+            rs.getInt("credits"), rs.getBoolean("planned"), Arrays.asList((Long[]) rs.getArray("sections").getArray()),
+            rs.getInt("students"), rs.getInt("interested")), termId, termId, termId);
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +85,9 @@ public class TermPlanService {
             """, Boolean.class, termId)), jdbc.queryForObject("""
             select count(*) from registration.registration_windows
             where term_id=? and status<>'CLOSED' and end_at>now()
-            """, Integer.class, termId));
+            """, Integer.class, termId), jdbc.queryForList("""
+            select section_code from catalog.course_sections where term_id=? and deleted_at is not null
+            """, String.class, termId));
     }
 
     private String lock(UUID termId) {
@@ -95,12 +117,30 @@ public class TermPlanService {
         jdbc.update("delete from catalog.term_course_plans where term_id=? and item_id=?", termId, itemId);
     }
 
+    private void lockDraft(UUID termId, Long sectionId) {
+        if (jdbc.queryForList("""
+            select id from catalog.course_sections where term_id=? and id=? and status='DRAFT'
+                and enrolled_count=0 and deleted_at is null for update
+            """, Long.class, termId, sectionId).isEmpty()) {
+            throw new AcademicConflict("Chỉ được sửa hoặc xóa lớp nháp chưa ghi danh của học kỳ này.");
+        }
+    }
+
+    @Transactional
+    public void archiveDraft(UUID termId, Long sectionId) {
+        lock(termId);
+        lockDraft(termId, sectionId);
+        records.archiveSection(sectionId);
+    }
+
     @Transactional
     public List<Long> schedule(UUID termId, List<TermPlanController.Draft> drafts) {
         lock(termId);
         var planned = items(termId).stream().filter(Item::planned)
             .collect(Collectors.toMap(Item::id, Function.identity()));
-        var created = new ArrayList<Long>();
+        var saved = new ArrayList<Long>();
+        var edits = new LinkedHashMap<Long, UpdateCourseSectionRequest>();
+        var additions = new LinkedHashMap<Integer, CreateCourseSectionRequest>();
         for (var draft : drafts) {
             if (!planned.keySet().containsAll(draft.itemIds())) {
                 throw new AcademicConflict("Hãy đưa môn của từng khóa vào học kỳ trước khi xếp lớp.");
@@ -115,13 +155,28 @@ public class TermPlanService {
                 """, draft.lecturerId()).isEmpty()) {
                 throw new AcademicConflict("Giảng viên của lớp " + draft.code() + " không còn công tác.");
             }
-            var section = catalog.createSection(new CreateCourseSectionRequest(termId, course, draft.lecturerId(),
+            Long id = draft.sectionId();
+            if (id != null) {
+                lockDraft(termId, id);
+                var current = catalog.getSectionByIdAuthoritative(id);
+                if (edits.containsKey(id) || !draft.code().equals(current.sectionCode()) ||
+                    targets.stream().anyMatch(i -> !i.sectionIds().contains(id))) {
+                    throw new AcademicConflict("Kiểm tra lại mã lớp, môn học và đối tượng của lớp nháp.");
+                }
+                edits.put(id, new UpdateCourseSectionRequest(draft.lecturerId(),
+                    current.minCapacity(), draft.capacity(), draft.slots(), draft.lecturerId() == null));
+                saved.add(id);
+                continue;
+            }
+            additions.put(saved.size(), new CreateCourseSectionRequest(termId, course, draft.lecturerId(),
                 draft.code(), 0, draft.capacity(), draft.slots(),
                 targets.stream().map(Item::faculty).distinct().toList(),
                 targets.stream().map(Item::cohort).distinct().toList()));
-            created.add(section.id());
+            saved.add(null);
         }
-        return created;
+        if (!edits.isEmpty()) catalog.updateDraftSections(edits);
+        additions.forEach((index, request) -> saved.set(index, catalog.createSection(request).id()));
+        return saved;
     }
 
     @Transactional

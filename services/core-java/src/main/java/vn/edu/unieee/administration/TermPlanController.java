@@ -24,7 +24,12 @@ public class TermPlanController {
     public record Draft(@NotNull @Size(min=1, max=200) List<@NotNull UUID> itemIds,
                         @NotBlank @Size(max=64) String code,
                         UUID lecturerId, @NotNull @Min(1) Integer capacity,
-                        @NotNull @Size(min=1, max=20 * 7 * 16) List<@NotNull @Valid ScheduleSlotRequest> slots) {}
+                        @NotNull @Size(min=1, max=20 * 7 * 16) List<@NotNull @Valid ScheduleSlotRequest> slots,
+                        Long sectionId) {
+        public Draft(List<UUID> itemIds, String code, UUID lecturerId, Integer capacity, List<ScheduleSlotRequest> slots) {
+            this(itemIds, code, lecturerId, capacity, slots, null);
+        }
+    }
     public record Drafts(@NotNull @Size(min=1, max=100) List<@NotNull @Valid Draft> drafts) {}
     public record Publish(@NotNull @Size(min=1, max=100) List<@NotNull Long> sectionIds) {}
 
@@ -49,6 +54,12 @@ public class TermPlanController {
     @ResponseStatus(HttpStatus.CREATED)
     public List<Long> schedule(@PathVariable UUID termId, @Valid @RequestBody Drafts body) {
         return service.schedule(termId, body.drafts());
+    }
+
+    @DeleteMapping("/drafts/{sectionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void archiveDraft(@PathVariable UUID termId, @PathVariable Long sectionId) {
+        service.archiveDraft(termId, sectionId);
     }
 
     @PostMapping("/publish")

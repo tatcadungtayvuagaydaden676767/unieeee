@@ -37,3 +37,74 @@ header.plan-actions { justify-content: space-between; align-items: center; }
 .plan-fields .input, .plan-fields .select { width: 100%; min-width: 0; }
 @media(max-width: 890px) { .plan-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width: 480px) { .plan-fields { grid-template-columns: 100%; } .plan-actions label { width: 100%; } }
+
+.plan-quantity {
+  display: grid; align-items: center; gap: .8rem;
+  grid-template-columns: minmax(0, 1fr) 7rem 7rem auto;
+  padding: .9rem; border: 1px solid #ecd5c8; border-radius: .65rem; background: #fffbf8;
+}
+.plan-quantity label { display: grid; gap: .3rem; font-weight: 600; font-size: .85rem; }
+.plan-quantity input { width: 100%; min-width: 0; }
+.plan-saved { margin-block: .4rem; white-space: normal; min-width: 13rem; }
+.plan-saved .plan-actions { margin: .35rem 0; gap: .35rem; }
+.course-stack { min-width: 0; }
+.course-stack header.plan-actions { padding: .7rem .9rem; background: #fff2e8; border-radius: .55rem; }
+.course-stack .plan-class { margin: .8rem 0 0; }
+.stack-name { background: transparent; color: #8a2515; font-size: 1rem; font-weight: 700; text-align: left;
+  cursor: pointer; padding: .35rem 0; margin-right: auto; border: none; }
+.stack-tools { margin-bottom: .8rem; gap: .45rem; }
+.stack-tools .btn-danger { margin-left: auto; }
+.week-board {
+  --period-height: 48px;
+  min-width: 0; margin: 0; border-radius: .75rem; border: 1px solid #edcbbd;
+  background: #fffbf9; padding: 1rem;
+}
+.week-board legend { color: #932511; font-weight: 700; padding-inline: .6rem; }
+.week-nav { display: flex; gap: .3rem; align-items: center; max-width: 100%; }
+.week-nav select { min-width: 0; }
+.board-top, .board-tools { align-items: center; margin-bottom: .65rem; }
+.board-tools small { flex: 1 1 16rem; }
+.board-tools .btn { cursor: grab; border: 1px dashed #bc5229; color: #8d3116; }
+.week-scroll { max-height: 68vh; overflow: auto; margin-top: .8rem; border: 1px solid #e2d9d4; border-radius: .5rem; }
+.week-cols { display: grid; background: white; user-select: none; }
+.week-day > strong, .period-axis strong, .period-axis > span {
+  display: grid; place-items: center; background: #fff5ee; color: #78331d;
+  height: var(--period-height); border: solid #e9ded7; border-width: 0 1px 1px 0; font-size: .8rem;
+}
+.week-day > strong, .period-axis strong { position: sticky; top: 0; z-index: 2; }
+.period-axis { position: sticky; left: 0; z-index: 3; }
+.period-axis > span { background: #faf8f7; color: #614940; font-variant-numeric: tabular-nums; }
+.day-track { position: relative; }
+.period-cell {
+  display: block; width: 100%; height: var(--period-height); background: white; padding: 0;
+  cursor: crosshair; border: solid #eee6e1; border-width: 0 1px 1px 0;
+}
+.period-cell:disabled { cursor: default; background: #f5f3f2; }
+.period-cell:enabled:hover, .period-cell[data-range=true], .period-cell.drop-target {
+  background: #ffead7; box-shadow: inset 0 0 0 1px #e77840;
+}
+.period-cell:enabled:hover::after, .period-cell.drop-target::after { content: '+'; font-size: 1.3rem; color: #b54115; }
+.week-event { position: absolute; padding: 1px 2px; }
+.week-event button {
+  cursor: grab; display: flex; flex-direction: column; width: 100%; height: 100%; align-items: stretch;
+  background: #f7e3e3; color: #7b1623; border: 0; border-left: 3px solid #ae3034;
+  border-radius: .4rem; padding: .22rem .3rem; text-align: left; font-size: .74rem; line-height: 1.38;
+  overflow: hidden; gap: .1rem;
+}
+.week-event[data-active=true] button { background: #ffdfc3; border-left-color: #e35c14; color: #74280b; }
+.week-event button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.week-event b, .week-event span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+.resize-event { position: absolute; bottom: 1px; height: 10px; left: 8%; width: 84%; cursor: ns-resize; }
+.resize-event::after { content: ''; display: block; width: 26px; max-width: 90%; margin: 4px auto; height: 3px; background: #963e2677; border-radius: 5px; }
+.lesson-dialog { width: min(34rem, 95vw); border: 1px solid #efdbd0; border-radius: .8rem; color: var(--ink-primary);
+  padding: 1.25rem; margin: auto; box-shadow: 0 15px 55px #32150930; }
+.lesson-dialog::backdrop { background: #2c17125c; }
+.lesson-dialog .plan-fields { margin: 1rem 0; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.lesson-dialog .plan-actions { margin-top: .85rem; }
+@media (max-width: 760px) {
+  .plan-quantity { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .plan-quantity > div, .plan-quantity > button { grid-column: 1/-1; }
+  .week-board { padding: .5rem; }
+  .stack-tools .btn-danger { margin-left: 0; }
+}
+@media (max-width: 390px) { .lesson-dialog .plan-fields { grid-template-columns: 1fr; } }

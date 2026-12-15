@@ -2,6 +2,7 @@ package vn.edu.unieee.catalog;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import vn.edu.unieee.catalog.dto.AcademicTermResponse;
 import vn.edu.unieee.catalog.dto.AddCoursePrerequisiteRequest;
@@ -90,6 +91,8 @@ public interface CatalogFacade {
     List<CourseSectionSummaryResponse> listSectionsByTermAuthoritative(UUID termId);
 
     List<CourseSectionDetailResponse> listTeachingSections(UUID termId, UUID lecturerId);
+
+    void updateDraftSections(Map<Long, UpdateCourseSectionRequest> updates);
 
     CourseSectionDetailResponse updateSection(Long sectionId, UpdateCourseSectionRequest request);
 

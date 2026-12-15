@@ -7,7 +7,8 @@ import { translateTermStatus } from '@/shared/lib/formatters';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { WeeklyTimetableGrid } from '@/shared/ui/WeeklyTimetableGrid';
 import type { LecturerProfileResponse } from '../operationsApi';
-import { createRows, grouped, type Plan, type Row } from './plan';
+import { QuantityPicker } from './QuantityPicker';
+import { createRows, existingRow, grouped, type Plan, type Quantity, type Row } from './plan';
 import { DraftEditor } from './DraftEditor';
 import './plan.css';
 
@@ -32,6 +33,8 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
   const [targets, setTargets] = useState<string[]>([]);
   const [publish, setPublish] = useState<number[]>([]);
   const [together, setTogether] = useState(false);
+  const [quantities, setQuantities] = useState<Record<string, Quantity>>({});
+  const [archive, setArchive] = useState<number>();
   const [rows, setRows] = useState<Row[]>([]);
   const [cohort, setCohort] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -64,9 +67,11 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
     setNotice('');
     setConfirm(false);
     try {
-      await api.request(base + path, { method: path.startsWith('/courses/') ? 'DELETE' : 'POST', body });
+      await api.request(base + path, { method: path.startsWith('/courses/') || path.startsWith('/drafts/') ? 'DELETE' : 'POST', body });
       setNotice(message);
       setPicks([]);
+      setArchive(undefined);
+      setQuantities({});
       setTargets([]);
       setRows([]);
       setPublish([]);
@@ -92,11 +97,24 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
   const chosen = remaining.filter(i => picks.includes(i.id));
   const planned = plan.items.filter(i => i.planned);
   const selected = planned.filter(i => targets.includes(i.id));
+  const groups = together ? grouped(selected) : selected.map(item => [item]);
+  const groupKey = (group: typeof selected) => together ? group[0].courseId : group[0].id;
+  const amounts = groups.map(group => quantities[groupKey(group)] ?? { count: 1, capacity: 50 });
+  const total = amounts.reduce((n, q) => n + q.count, 0);
+  const invalid = amounts.some(q => !Number.isInteger(q.count) || q.count < 1 ||
+    !Number.isInteger(q.capacity) || q.capacity < 1);
   const byId = new Map(sections.map(s => [s.id, s]));
   const missing = planned.filter(i => !i.sectionIds.some(id => byId.get(id)?.status === 'OPEN'));
   const covered = new Set(planned.flatMap(i => i.sectionIds));
   const scheduled = sections.filter(s => covered.has(s.id));
   const drafts = scheduled.filter(s => s.status === 'DRAFT');
+  const editable = drafts.filter(s => !s.enrolledCount);
+  const openEditor = (batch: Row[]) => {
+    setArchive(undefined);
+    setNotice('');
+    setError(null);
+    setRows(batch);
+  };
   const cohorts = [...new Set(planned.map(i => i.cohort))];
   const view = cohorts.includes(cohort) ? cohort : cohorts[0];
   const inView = planned.filter(i => i.cohort === view);
@@ -148,10 +166,10 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
       <h3>2. Xếp lịch cho các môn trong kỳ</h3>
       {!planned.length ? <p className="page-subtitle">Chưa có môn nào trong kế hoạch. Các lớp đã lập riêng vẫn nằm trong mục Lớp học phần &amp; Lịch học.</p> :
       rows.length ? <>
-        <DraftEditor term={term} initial={rows} items={plan.items} sections={sections} lecturers={lecturers} busy={busy}
+        <DraftEditor reserved={plan.reservedCodes ?? []} term={term} initial={rows} items={plan.items} sections={sections} lecturers={lecturers} busy={busy}
           cancel={() => { setRows([]); setError(null); }}
           save={batch => void change('/drafts', { drafts: batch.map(r => ({
-            itemIds: r.items.map(i => i.id), code: r.code.trim(), capacity: r.capacity,
+            sectionId: r.sectionId, itemIds: r.items.map(i => i.id), code: r.code.trim(), capacity: r.capacity,
             lecturerId: r.lecturerId || null, slots: r.slots,
           })) }, 'Đã lưu ' + batch.length + ' lớp nháp. Kiểm tra lịch trước khi mở lớp.')} />
         <ProblemAlert error={error} />
@@ -164,21 +182,44 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
             <td>{i.cohort} · {i.major}</td>
             <td>{i.sectionIds.length ? i.sectionIds.map(id => {
               const s = byId.get(id);
-              return s && <div key={id}><strong>{s.sectionCode}</strong> · {s.status === 'OPEN' ? 'Đã mở' : 'Nháp'}
-                <small>{formatScheduleSlotsVi(s.schedules)} · {s.lecturerDisplayName || 'Chưa phân công'}</small></div>;
+              return s && <div className="plan-saved" key={id}><strong>{s.sectionCode}</strong> · {s.status === 'OPEN' ? 'Đã mở' : 'Nháp'}
+                <small>{formatScheduleSlotsVi(s.schedules)} · {s.lecturerDisplayName || 'Chưa phân công'}</small>
+                {!locked && s.status === 'DRAFT' && !s.enrolledCount && <div className="plan-actions">
+                  <button className="btn btn-sm" disabled={busy}
+                    onClick={() => openEditor([existingRow(s, planned)])}>Sửa trên lịch</button>
+                  {['PLANNING', 'SURVEY_CLOSED'].includes(term.status) && (archive === id ?
+                    <><span>Đưa {s.sectionCode} vào thùng rác?</span>
+                      <button className="btn btn-sm btn-danger" disabled={busy}
+                        onClick={() => void change('/drafts/' + id, undefined, 'Đã chuyển ' + s.sectionCode + ' vào thùng rác.')}>Xác nhận xóa</button>
+                      <button className="btn btn-sm" onClick={() => setArchive(undefined)}>Giữ lại</button></> :
+                    <button className="btn btn-sm" disabled={busy} onClick={() => setArchive(id)}>Xóa lớp nháp</button>)}
+                </div>}
+              </div>;
             }) : <span className="badge badge-neutral">Chưa xếp lớp</span>}</td>
-            <td><button className="btn btn-sm" disabled={busy || locked}
+            <td>{!locked && <button className="btn btn-sm" disabled={busy}
+              onClick={() => openEditor(createRows(term.code, [i], sections, false, {}, plan.reservedCodes))}>+ Thêm lớp</button>}
+              <button className="btn btn-sm" disabled={busy || locked}
               onClick={() => void change('/courses/' + i.id, undefined, 'Đã gỡ môn khỏi kế hoạch. Các lớp đã tạo vẫn được giữ.')}>Gỡ khỏi kế hoạch</button></td>
           </tr>)}</tbody>
         </table></div>
         {!locked && <div className="plan-actions">
           <button className="btn" disabled={busy} onClick={() => setTargets(planned.filter(i => !i.sectionIds.length).map(i => i.id))}>Chọn môn chưa có lớp</button>
           <label className="plan-checkbox"><input type="checkbox" checked={together} onChange={e => setTogether(e.target.checked)} /> Ghép các khóa cùng môn</label>
-          <button className="btn btn-primary" disabled={busy || !selected.length || (together ? grouped(selected).length : selected.length) > 100}
-            onClick={() => { setNotice(''); setError(null); setRows(createRows(term.code, selected, sections, together)); }}>Xếp lịch đã chọn</button>
+          {editable.length > 0 && <button type="button" className="btn" disabled={busy || editable.length > 100}
+            onClick={() => openEditor(editable.map(s => existingRow(s, planned)))}>Sửa {editable.length} lớp nháp trên lịch</button>}
         </div>}
-        {(together ? grouped(selected).length : selected.length) > 100 &&
-          <p role="alert">Mỗi lần xếp tối đa 100 lớp. Hãy chia thành các nhóm nhỏ hơn.</p>}
+        {!!groups.length && !locked && <>
+          <p className="page-subtitle">Môn bắt buộc tính theo sinh viên đang học. Môn tự chọn ưu tiên số sinh viên có nguyện vọng, nếu chưa có thì dùng sĩ số khóa. Chỗ của lớp chung được chia theo tỷ lệ sinh viên.</p>
+          {groups.map((group, index) => <QuantityPicker key={groupKey(group)} group={group} value={amounts[index]}
+            catalog={plan.items} sections={sections}
+            change={q => setQuantities({ ...quantities, [groupKey(group)]: q })} />)}
+          <div className="plan-actions">
+            <button className="btn btn-primary" disabled={busy || invalid || total > 100}
+              onClick={() => openEditor(createRows(term.code, selected, sections, together, quantities, plan.reservedCodes))}>Xếp lịch đã chọn</button>
+            <strong>{grouped(selected).length} môn · {total} lớp mới</strong>
+          </div>
+          {(invalid || total > 100) && <p role="alert">Số lớp và sĩ số phải là số nguyên dương. Mỗi lần xếp tối đa 100 lớp.</p>}
+        </>}
         {scheduled.length > 0 && <details><summary>Lịch theo khóa</summary>
           <select className="select" aria-label="Khóa xem lịch" value={view} onChange={e => setCohort(e.target.value)}>
             {cohorts.map(c => <option key={c}>{c}</option>)}

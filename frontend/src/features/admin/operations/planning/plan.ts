@@ -16,13 +16,19 @@ export interface PlanItem {
   credits: number;
   planned: boolean;
   sectionIds: number[];
+  studentCount?: number;
+  wishCount?: number;
 }
 export interface Plan {
+  reservedCodes?: string[];
   items: PlanItem[];
   activePolicy: boolean;
   windows: number;
 }
 export interface Row {
+  key: string;
+  sectionId?: number;
+  minimum?: number;
   items: PlanItem[];
   code: string;
   capacity: number;
@@ -45,22 +51,83 @@ export function audience(items: PlanItem[]) {
   return [...new Set(items.map(i => i.cohort))].join(', ');
 }
 
-export function createRows(termCode: string, items: PlanItem[], sections: Section[], together: boolean): Row[] {
-  const used = new Set(sections.map(s => s.sectionCode));
-  return (together ? grouped(items) : items.map(i => [i])).map(group => {
-    const prefix = (termCode + '-' + group[0].code).slice(0, 59);
-    let n = 1;
-    while (used.has(prefix + '-' + String(n).padStart(2, '0'))) n++;
-    const code = prefix + '-' + String(n).padStart(2, '0');
-    used.add(code);
-    return {
-      items: group, code, lecturerId: '', capacity: 50,
-      slots: [{ dayOfWeek: 1, startPeriod: 1, periodCount: 3, weeksMask: '1'.repeat(15) + '00000', roomCode: '' }],
-    };
+export function demand(group: PlanItem[], sections: Section[], catalog: PlanItem[], capacity: number) {
+  const students = group.reduce((n, item) => n + (item.studentCount ?? 0), 0);
+  const wishes = group.reduce((n, item) => n + (item.wishCount ?? 0), 0);
+  const expected = group.reduce((n, item) =>
+    n + (item.mandatory ? item.studentCount ?? 0 : item.wishCount || item.studentCount || 0), 0);
+  // Allocate shared seats proportionally so separate cohort estimates never count the same seats twice.
+  let seats = 0;
+  for (const section of sections) {
+    if (!group.some(i => i.sectionIds.includes(section.id))) continue;
+    const audiences = catalog.filter(i => i.sectionIds.includes(section.id));
+    const size = audiences.reduce((n, i) => n + (i.studentCount ?? 0), 0);
+    const covered = group.filter(i => i.sectionIds.includes(section.id));
+    const share = size ? covered.reduce((n, i) => n + (i.studentCount ?? 0), 0) / size
+      : covered.length / Math.max(1, audiences.length);
+    seats += Math.floor(section.maxCapacity * share);
+  }
+  return { students, wishes, expected, seats, count: capacity > 0 ? Math.ceil(Math.max(0, expected - seats) / capacity) : 0 };
+}
+
+export function nextCode(term: string, course: string, codes: string[]) {
+  const prefix = (term + '-' + course).slice(0, 59) + '-';
+  let max = 0;
+  for (const code of codes) {
+    const suffix = code.trim().slice(prefix.length);
+    if (code.trim().startsWith(prefix) && /^\d{1,4}$/.test(suffix)) max = Math.max(max, Number(suffix));
+  }
+  return prefix + String(max + 1).padStart(2, '0');
+}
+
+export function newRow(term: string, items: PlanItem[], used: string[], capacity = 50, source?: Row): Row {
+  return {
+    key: crypto.randomUUID(), items, code: nextCode(term, items[0].code, used),
+    lecturerId: source?.lecturerId ?? '', capacity: source?.capacity ?? capacity,
+    manual: source?.manual,
+    slots: source ? source.slots.map(s => ({ ...s })) :
+      [{ dayOfWeek: 1, startPeriod: 1, periodCount: 3, weeksMask: '1'.repeat(15) + '00000', roomCode: '' }],
+  };
+}
+
+export function existingRow(section: Section, items: PlanItem[]): Row {
+  return {
+    key: 'saved-' + section.id, sectionId: section.id, items: items.filter(i => i.sectionIds.includes(section.id)),
+    code: section.sectionCode, lecturerId: section.lecturerId ?? '', minimum: section.minCapacity,
+    capacity: section.maxCapacity, manual: true,
+    slots: (section.schedules ?? []).map(({ dayOfWeek, startPeriod, periodCount, roomCode, weeksMask }) =>
+      ({ dayOfWeek, startPeriod, periodCount, roomCode, weeksMask })),
+  };
+}
+
+export interface Quantity { count: number; capacity: number }
+export function createRows(termCode: string, items: PlanItem[], sections: Section[], together: boolean,
+  quantities: Record<string, Quantity> = {}, reserved: string[] = []): Row[] {
+  const used = [...reserved, ...sections.map(s => s.sectionCode)];
+  return (together ? grouped(items) : items.map(i => [i])).flatMap(group => {
+    const { count, capacity } = quantities[together ? group[0].courseId : group[0].id] ?? { count: 1, capacity: 50 };
+    return Array.from({ length: count }, () => {
+      const row = newRow(termCode, group, used, capacity);
+      used.push(row.code);
+      return row;
+    });
+  });
+}
+
+export function applyGroup(rows: Row[], source: Row, field: 'capacity' | 'slots') {
+  return rows.map(r => {
+    if (r.key === source.key || r.items[0].courseId !== source.items[0].courseId) return r;
+    if (field === 'capacity') return { ...r, capacity: source.capacity };
+    const room = r.slots[0]?.roomCode ?? '';
+    return { ...r, manual: source.manual, slots: source.slots.map((slot, index) =>
+      ({ ...slot, roomCode: r.slots[index]?.roomCode || room || slot.roomCode })) };
   });
 }
 
 export function check(row: Row, others: Row[], sections: Section[], catalog: PlanItem[]) {
+  if (!Number.isInteger(row.capacity) || row.capacity < Math.max(1, row.minimum ?? 0)) {
+    return { error: 'Sĩ số tối đa phải từ ' + Math.max(1, row.minimum ?? 0) + ' trở lên.' };
+  }
   if (!row.slots.length) return { error: 'Chưa có buổi học.' };
   let warning = '';
   for (let i = 0; i < row.slots.length; i++) {

@@ -65,6 +65,11 @@ public class RecordsService {
         }
     }
 
+    // Called inside the plan transaction after locking the term and checking draft status.
+    void archiveSection(long id) {
+        change(SECTION, id, ARCHIVE);
+    }
+
     private String change(RecordType type, Object id, Action action) {
         boolean account = type == STUDENT || type == LECTURER;
         String select = "select " + type.code + " as code, " + type.status + " as state, deleted_at"

@@ -3,6 +3,7 @@ package vn.edu.unieee.catalog.internal.service.section;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -170,13 +171,31 @@ public class CourseSectionService {
             .toList();
     }
 
+    // Compare the final schedules, so exchanging two rooms in one transaction is valid.
+    @Transactional
+    public void updateDraftSections(Map<Long, UpdateCourseSectionRequest> updates) {
+        updates.forEach((id, request) -> updateSection(id, request, true));
+        updates.keySet().forEach(id -> sectionRepository.findScheduleCollision(id).ifPresent(code -> {
+            throw new CatalogConflictException("ROOM_SCHEDULE_CONFLICT",
+                "Trùng phòng hoặc lịch giảng viên với lớp " + code);
+        }));
+    }
+
     @Transactional
     public CourseSectionDetailResponse updateSection(Long sectionId, UpdateCourseSectionRequest request) {
+        return updateSection(sectionId, request, false);
+    }
+
+    private CourseSectionDetailResponse updateSection(Long sectionId, UpdateCourseSectionRequest request,
+                                                       boolean batchDraft) {
         UUID termId = sectionRepository.findTermIdById(sectionId)
             .orElseThrow(() -> new CatalogResourceNotFoundException("COURSE_SECTION_NOT_FOUND", "Không tìm thấy lớp."));
         String termStatus = termRepository.lockForScheduling(termId)
             .orElseThrow(() -> new CatalogResourceNotFoundException("ACADEMIC_TERM_NOT_FOUND", "Không tìm thấy học kỳ."));
         CourseSection section = findWithDetailsOrThrow(sectionId);
+        if (batchDraft && section.getStatus() != SectionStatus.DRAFT) {
+            throw new CatalogConflictException("SCHEDULE_LOCKED", "Chỉ được sửa lớp nháp khi xếp lịch hàng loạt.");
+        }
         boolean capacityChanged = section.getMinCapacity() != request.minCapacity()
             || section.getMaxCapacity() != request.maxCapacity();
         boolean scheduleUpdated = request.scheduleSlots() != null && !request.scheduleSlots().isEmpty()
@@ -198,25 +217,14 @@ public class CourseSectionService {
             section.replaceSchedules(toSlotInputs(request.scheduleSlots()));
         }
 
-        if (request.lecturerId() != null) {
-            ensureLecturerHasNoConflict(
-                section.getTermId(),
-                request.lecturerId(),
-                section.getId(),
-                section.getScheduleBitmaskHex()
-            );
-            section.assignLecturer(request.lecturerId());
-        } else if (section.getLecturerId() != null && scheduleUpdated) {
-            ensureLecturerHasNoConflict(
-                section.getTermId(),
-                section.getLecturerId(),
-                section.getId(),
-                section.getScheduleBitmaskHex()
-            );
+        if (request.lecturerId() != null) section.assignLecturer(request.lecturerId());
+        if (!batchDraft && section.getLecturerId() != null && (scheduleUpdated || request.lecturerId() != null)) {
+            ensureLecturerHasNoConflict(section.getTermId(), section.getLecturerId(),
+                section.getId(), section.getScheduleBitmaskHex());
         }
 
         CourseSection saved = sectionRepository.saveAndFlush(section);
-        if (scheduleUpdated) checkRoom(saved);
+        if (scheduleUpdated && !batchDraft) checkRoom(saved);
         Instant now = Instant.now();
         if (capacityChanged) {
             eventPublisher.publishEvent(new CourseSectionCapacityUpdatedEvent(

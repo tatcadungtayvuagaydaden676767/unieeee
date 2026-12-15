@@ -64,6 +64,57 @@ class RecordsIntegrationTest {
     }
 
     @Test
+    void plannerCountsUniqueWishesAndProtectsDraftEditsAndArchive() throws Exception {
+        var term = catalog.createTerm(new CreateAcademicTermRequest("MULTI","Kỳ nhiều lớp",
+            LocalDate.of(2027,2,1),LocalDate.of(2027,5,31))).id();
+        var course = catalog.createCourse(new CreateCourseRequest("MULT","Toán 2",3,"CB")).id();
+        var item = planItem("CT-MULT","CT11",2026,course);
+        plans.add(term,List.of(item));
+        when(identities.createUser(any())).thenReturn("sub-multi");
+        var student = accounts.createStudent(new CreateStudentRequest("SV-MULT","An","multi@example.org","CT11",
+            "CT","CT-MULT",BigDecimal.ZERO,false,"TempPass1",2026));
+        for (String status : List.of("OPEN","CLOSED")) {
+            var campaign = UUID.randomUUID();
+            jdbc.update("""
+                insert into registration.wish_survey_campaigns(id,term_id,title,open_at,close_at,status)
+                values (?,?,'Survey',now(),now()+interval '1 day',?)
+                """,campaign,term,status);
+            jdbc.update("""
+                insert into registration.wish_survey_entries(id,campaign_id,student_id,course_id) values (?,?,?,?)
+                """,UUID.randomUUID(),campaign,student.id(),course);
+        }
+        var demand = plans.read(term).items().stream().filter(i -> i.id().equals(item)).findFirst().orElseThrow();
+        assertThat(demand.studentCount()).isEqualTo(1);
+        assertThat(demand.wishCount()).isEqualTo(1);
+        var a = List.of(new ScheduleSlotRequest((short)1,(short)1,(short)3,"1".repeat(20),"P1"));
+        var b = List.of(new ScheduleSlotRequest((short)2,(short)4,(short)3,"1".repeat(20),"P2"));
+        var ids = plans.schedule(term,List.of(
+            new TermPlanController.Draft(List.of(item),"MULTI-MULT-01",null,35,a),
+            new TermPlanController.Draft(List.of(item),"MULTI-MULT-02",null,35,b)));
+        var edit = new TermPlanController.Draft(List.of(item),"MULTI-MULT-01",null,42,b,ids.getFirst());
+        assertThatThrownBy(() -> plans.schedule(term,List.of(edit))).hasMessageContaining("MULTI-MULT-02");
+        assertThat(catalog.getSectionByIdAuthoritative(ids.getFirst()).maxCapacity()).isEqualTo(35);
+        var second = new TermPlanController.Draft(List.of(item),"MULTI-MULT-02",null,35,a,ids.getLast());
+        plans.schedule(term,List.of(edit,second));
+        assertThat(catalog.getSectionByIdAuthoritative(ids.getFirst()).schedules().getFirst().roomCode()).isEqualTo("P2");
+        assertThat(catalog.getSectionByIdAuthoritative(ids.getLast()).schedules().getFirst().roomCode()).isEqualTo("P1");
+        var path = "/api/v1/admin/term-plans/" + term + "/drafts/" + ids.getLast();
+        mvc.perform(delete(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"))))
+            .andExpect(status().isNoContent());
+        assertThat(plans.read(term).reservedCodes()).contains("MULTI-MULT-02");
+        plans.schedule(term,List.of(edit));
+        var changed = catalog.getSectionByIdAuthoritative(ids.getFirst());
+        assertThat(changed.maxCapacity()).isEqualTo(42);
+        assertThat(changed.allowedCohorts()).containsExactly("CT11");
+        assertThat(changed.schedules().getFirst().roomCode()).isEqualTo("P2");
+        plans.publish(term,List.of(ids.getFirst()));
+        assertThatThrownBy(() -> plans.archiveDraft(term,ids.getFirst())).isInstanceOf(AcademicConflict.class);
+        assertThatThrownBy(() -> plans.schedule(term,List.of(edit))).isInstanceOf(AcademicConflict.class);
+    }
+
+    @Test
     void calendarDraftSupportsIndividualDatesAndOnlyReservesTheSelectedWeeks() throws Exception {
         var term = catalog.createTerm(new CreateAcademicTermRequest("CAL-26","Lịch theo ngày",
             LocalDate.of(2026,12,7), LocalDate.of(2027,3,1))).id();
