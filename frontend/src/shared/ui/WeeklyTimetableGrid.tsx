@@ -14,6 +14,7 @@ export interface TimetableEntry {
   courseName: string;
   sectionCode: string;
   status?: string;
+  lecturerDisplayName?: string | null;
   slots: readonly ScheduleSlotLike[];
 }
 
@@ -161,7 +162,7 @@ export function WeeklyTimetableGrid({
         <div>
           <h2 style={{ margin: 0 }}>{title}</h2>
           <p className="page-subtitle">
-            Khung lưới 7 ngày × 16 tiết học (đồng bộ bitmask 20 tuần).
+            Chọn tuần để xem lịch học theo ngày và tiết.
           </p>
         </div>
 
@@ -236,6 +237,7 @@ export function WeeklyTimetableGrid({
                                   {entry.sectionCode}
                                 </span>
                                 <span>{entry.courseName}</span>
+                                {entry.lecturerDisplayName && <span>{entry.lecturerDisplayName}</span>}
                                 <span className="timetable-slot-meta tabular-nums">
                                   Tiết {slot.startPeriod}–{endPeriod}
                                   {slot.roomCode ? `, phòng ${slot.roomCode}` : ''}

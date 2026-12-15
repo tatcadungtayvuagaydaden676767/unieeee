@@ -260,7 +260,9 @@ public class CatalogSectionSeatOverlay {
             maxCap,
             enrolled,
             available,
-            status
+            status,
+            base.lecturerDisplayName(),
+            base.schedules()
         );
     }
 
@@ -295,7 +297,8 @@ public class CatalogSectionSeatOverlay {
             base.scheduleBitmaskHex(),
             status,
             base.cancelReason(),
-            base.schedules()
+            base.schedules(),
+            base.lecturerDisplayName()
         );
     }
 

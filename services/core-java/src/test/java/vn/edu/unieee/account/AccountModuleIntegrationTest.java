@@ -57,6 +57,116 @@ class AccountModuleIntegrationTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    @Autowired
+    private AccountFacade accounts;
+
+    @Test
+    void onlyApprovedTeachingAppearsInTimetable() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        var term = catalogFacade.createTerm(new CreateAcademicTermRequest(
+            "T-" + suffix, "Fall", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31)));
+        var course = catalogFacade.createCourse(new CreateCourseRequest("C-" + suffix, "English", 3, "CB"));
+        var guest = accounts.createLecturer(new vn.edu.unieee.account.dto.CreateLecturerRequest(
+            "M" + suffix, "An", "m" + suffix + "@test.vn", "CB", "TS.", "Password123!", true));
+        var staff = accounts.createLecturer(new vn.edu.unieee.account.dto.CreateLecturerRequest(
+            "G" + suffix, "Bình", "g" + suffix + "@test.vn", "CB", "ThS.", "Password123!"));
+        var teacher = jwt().jwt(j -> j.subject(guest.keycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_LECTURER"));
+        var other = jwt().jwt(j -> j.subject(staff.keycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_LECTURER"));
+        var admin = jwt().jwt(adminJwt()).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"));
+        var slot = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(10), "A1");
+        var section = catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), course.id(), null, "S-" + suffix, 1, 40, List.of(slot)));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), course.id(), null, "Busy-" + suffix, 1, 40, List.of(
+                new ScheduleSlotRequest((short) 1, (short) 2, (short) 2, "1".repeat(20), " a1 ")))))
+            .hasMessageContaining("S-" + suffix);
+        var even = catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), course.id(), staff.id(), "Even-" + suffix, 1, 40, List.of(
+                new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "01".repeat(10), "A1"))));
+        assertThat(even.lecturerDisplayName()).isEqualTo("ThS. Bình");
+        var overlapping = catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), course.id(), null, "Alt-" + suffix, 1, 40, List.of(
+                new ScheduleSlotRequest((short) 1, (short) 2, (short) 1, "1".repeat(20), "B2"))));
+        String mine = "/api/v1/lecturers/me/teaching-requests";
+        String apply = mine + "/sections/" + section.id();
+        String review = "/api/v1/admin/teaching-requests";
+        mockMvc.perform(post(apply).with(teacher)).andExpect(status().isNoContent());
+        mockMvc.perform(post(apply).with(teacher)).andExpect(status().isConflict());
+        mockMvc.perform(post(apply).with(other)).andExpect(status().isNoContent());
+        mockMvc.perform(post(mine + "/sections/" + overlapping.id()).with(teacher)).andExpect(status().isNoContent());
+        assertThat(catalogFacade.getSectionByIdAuthoritative(section.id()).lecturerId()).isNull();
+        String data = mockMvc.perform(get(mine).param("termId", term.id().toString()).with(teacher))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+            .andReturn().getResponse().getContentAsString();
+        String first = JsonPath.read(data, "$[0].id");
+        String second = JsonPath.read(data, "$[1].id");
+        mockMvc.perform(post(mine + "/" + first + "/withdraw").with(other)).andExpect(status().isConflict());
+        mockMvc.perform(post(review + "/" + first + "/approve").with(teacher)).andExpect(status().isForbidden());
+        mockMvc.perform(post(review + "/" + first + "/approve").with(admin)).andExpect(status().isNoContent());
+        mockMvc.perform(post(review + "/" + first + "/approve").with(admin)).andExpect(status().isConflict());
+        mockMvc.perform(post(review + "/" + second + "/approve").with(admin)).andExpect(status().isConflict());
+        mockMvc.perform(get(review).param("termId", term.id().toString()).with(admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(post(mine + "/" + second + "/withdraw").with(teacher)).andExpect(status().isNoContent());
+        mockMvc.perform(post(mine + "/sections/" + overlapping.id()).with(teacher)).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/sections/{id}", section.id()).with(teacher))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.lecturerDisplayName").value("GVM TS. An"));
+        var summary = catalogFacade.listSectionsByTerm(term.id()).stream()
+            .filter(s -> s.id().equals(section.id())).findFirst().orElseThrow();
+        assertThat(summary.lecturerDisplayName()).isEqualTo("GVM TS. An");
+        assertThat(summary.schedules()).hasSize(1);
+        mockMvc.perform(patch("/api/v1/admin/lecturers/{id}/display", guest.id()).with(admin)
+            .contentType(APPLICATION_JSON).content("""
+                {"academicTitle": "PGS.TS.", "visiting": false}
+                """))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.visiting").value(false));
+        assertThat(catalogFacade.getSectionById(section.id()).lecturerDisplayName()).isEqualTo("PGS.TS. An");
+        assertThat(catalogFacade.getSectionById(section.id()).lecturerId()).isEqualTo(guest.id());
+        catalogFacade.publishSection(section.id());
+        mockMvc.perform(get("/api/v1/public/sections").param("termId", term.id().toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].sectionCode").value(section.sectionCode()))
+            .andExpect(jsonPath("$[0].lecturerDisplayName").doesNotExist())
+            .andExpect(jsonPath("$[0].schedules").doesNotExist());
+    }
+
+    @Test
+    void scheduleChangesExpirePendingApplications() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        var term = catalogFacade.createTerm(new CreateAcademicTermRequest(
+            "T-" + suffix, "Fall", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31)));
+        var course = catalogFacade.createCourse(new CreateCourseRequest("C-" + suffix, "English", 3, "CB"));
+        var staff = accounts.createLecturer(new vn.edu.unieee.account.dto.CreateLecturerRequest(
+            "G" + suffix, "An", "g" + suffix + "@test.vn", "CB", "ThS.", "Password123!"));
+        var teacher = jwt().jwt(j -> j.subject(staff.keycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_LECTURER"));
+        var admin = jwt().jwt(adminJwt()).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"));
+        var slot = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(10), "A1");
+        var section = catalogFacade.createSection(new CreateCourseSectionRequest(
+            term.id(), course.id(), null, "S-" + suffix, 1, 40, List.of(slot)));
+        String mine = "/api/v1/lecturers/me/teaching-requests";
+        String apply = mine + "/sections/" + section.id();
+        String review = "/api/v1/admin/teaching-requests";
+        mockMvc.perform(post(apply).with(teacher)).andExpect(status().isNoContent());
+        catalogFacade.updateSection(section.id(), new vn.edu.unieee.catalog.dto.UpdateCourseSectionRequest(
+            null, 1, 45, List.of(slot)));
+        String data = mockMvc.perform(get(mine).param("termId", term.id().toString()).with(teacher))
+            .andExpect(jsonPath("$[0].status").value("PENDING")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(data, "$[0].id");
+        var moved = new ScheduleSlotRequest((short) 1, (short) 1, (short) 2, "10".repeat(10), "A2");
+        catalogFacade.updateSection(section.id(), new vn.edu.unieee.catalog.dto.UpdateCourseSectionRequest(
+            null, 1, 45, List.of(moved)));
+        mockMvc.perform(post(review + "/" + id + "/approve").with(admin)).andExpect(status().isConflict());
+        mockMvc.perform(get(mine).param("termId", term.id().toString()).with(teacher))
+            .andExpect(jsonPath("$[0].status").value("EXPIRED"));
+        mockMvc.perform(post(apply).with(teacher)).andExpect(status().isNoContent());
+        data = mockMvc.perform(get(review).param("termId", term.id().toString()).with(admin))
+            .andExpect(jsonPath("$.length()").value(1)).andReturn().getResponse().getContentAsString();
+        String next = JsonPath.read(data, "$[0].id");
+        mockMvc.perform(post(review + "/" + next + "/reject").with(admin)).andExpect(status().isNoContent());
+        mockMvc.perform(get(mine).param("termId", term.id().toString()).with(teacher))
+            .andExpect(jsonPath("$[0].status").value("REJECTED"));
+        assertThat(catalogFacade.getSectionByIdAuthoritative(section.id()).lecturerId()).isNull();
+    }
+
     @Test
     void studentAndLecturerLifecyclesWeightedGpaAndTeachingSectionsWorkEndToEnd(
         AssertablePublishedEvents events

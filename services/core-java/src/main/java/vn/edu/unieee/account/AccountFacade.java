@@ -8,6 +8,7 @@ import vn.edu.unieee.account.dto.LecturerProfileResponse;
 import vn.edu.unieee.account.dto.RecordStudentCourseResultRequest;
 import vn.edu.unieee.account.dto.StudentCourseResultResponse;
 import vn.edu.unieee.account.dto.StudentProfileResponse;
+import vn.edu.unieee.account.dto.UpdateLecturerDisplayRequest;
 import vn.edu.unieee.account.dto.UpdateLecturerStatusRequest;
 import vn.edu.unieee.account.dto.UpdateStudentAcademicStatusRequest;
 import vn.edu.unieee.account.dto.UpdateStudentFinancialRequest;
@@ -20,6 +21,8 @@ public interface AccountFacade {
     LecturerProfileResponse getLecturer(UUID lecturerId);
 
     List<LecturerProfileResponse> listLecturers();
+
+    LecturerProfileResponse updateLecturerDisplay(UUID lecturerId, UpdateLecturerDisplayRequest request);
 
     LecturerProfileResponse updateLecturerStatus(UUID lecturerId, UpdateLecturerStatusRequest request);
 

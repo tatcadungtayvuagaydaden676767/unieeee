@@ -10,6 +10,7 @@ public record LecturerProfileResponse(
     String email,
     String departmentCode,
     String academicTitle,
+    boolean visiting,
     String status
 ) {
 }

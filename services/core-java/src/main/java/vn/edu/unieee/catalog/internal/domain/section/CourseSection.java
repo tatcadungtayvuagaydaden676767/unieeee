@@ -51,6 +51,10 @@ public class CourseSection extends BaseAuditableEntity {
     @Column(name = "lecturer_id")
     private UUID lecturerId;
 
+    @org.hibernate.annotations.Generated(event = {org.hibernate.generator.EventType.INSERT, org.hibernate.generator.EventType.UPDATE})
+    @org.hibernate.annotations.Formula("catalog.lecturer_display_name(lecturer_id)")
+    private String lecturerDisplayName;
+
     @Column(name = "section_code", nullable = false, unique = true, length = 64)
     private String sectionCode;
 

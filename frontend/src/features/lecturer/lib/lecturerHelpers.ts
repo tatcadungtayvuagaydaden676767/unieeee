@@ -108,11 +108,3 @@ export function getSseStatusBadge(
       return { label: 'Ngoài giờ mở cổng', tone: 'neutral' };
   }
 }
-
-export function formatLecturerDisplayName(
-  fullName: string,
-  academicTitle: string | null | undefined,
-): string {
-  const title = academicTitle?.trim();
-  return title ? `${title} ${fullName}` : fullName;
-}

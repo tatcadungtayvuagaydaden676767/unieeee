@@ -37,6 +37,14 @@ public class Lecturer extends UuidBaseEntity {
     @Column(name = "academic_title", length = 64)
     private String academicTitle;
 
+    @Column(nullable = false)
+    private boolean visiting;
+
+    public void updateDisplay(String title, boolean visiting) {
+        this.academicTitle = title == null || title.isBlank() ? null : title.trim();
+        this.visiting = visiting;
+    }
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private LecturerStatus status;

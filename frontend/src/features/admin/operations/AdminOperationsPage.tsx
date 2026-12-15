@@ -415,7 +415,9 @@ export default function AdminOperationsPage() {
                 students={students}
                 lecturers={lecturers}
                 onStudentsChanged={refreshStudents}
-                onLecturersChanged={refreshLecturers}
+                onLecturersChanged={async () => {
+                  await Promise.all([refreshLecturers(), refreshSections()]);
+                }}
               />
             </div>
           ) : (

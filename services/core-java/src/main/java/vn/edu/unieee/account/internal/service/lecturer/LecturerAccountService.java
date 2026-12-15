@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.unieee.account.dto.CreateLecturerRequest;
 import vn.edu.unieee.account.dto.LecturerProfileResponse;
+import vn.edu.unieee.account.dto.UpdateLecturerDisplayRequest;
 import vn.edu.unieee.account.dto.UpdateLecturerStatusRequest;
 import vn.edu.unieee.account.event.LecturerAccountProvisionedEvent;
 import vn.edu.unieee.account.internal.domain.lecturer.Lecturer;
@@ -23,6 +24,7 @@ import vn.edu.unieee.account.internal.service.keycloak.KeycloakUserProvisioningH
 import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
 import vn.edu.unieee.common.academic.KmaAdmissions;
+import vn.edu.unieee.common.academic.LecturerDisplayChanged;
 import vn.edu.unieee.common.security.CurrentUser;
 import vn.edu.unieee.common.security.SecurityContextHelper;
 
@@ -55,6 +57,7 @@ public class LecturerAccountService {
             request.departmentCode(),
             request.academicTitle()
         );
+        lecturer.updateDisplay(request.academicTitle(), Boolean.TRUE.equals(request.visiting()));
         Lecturer persisted = lecturerRepository.saveAndFlush(lecturer);
 
         String keycloakSub = provisioningHelper.provisionUserWithCompensation(
@@ -87,6 +90,14 @@ public class LecturerAccountService {
         return lecturerRepository.findAllByOrderByLecturerCodeAsc().stream()
             .map(mapper::toLecturerProfileResponse)
             .toList();
+    }
+
+    @Transactional
+    public LecturerProfileResponse updateLecturerDisplay(UUID lecturerId, UpdateLecturerDisplayRequest request) {
+        Lecturer lecturer = findOrThrow(lecturerId);
+        lecturer.updateDisplay(request.academicTitle(), request.visiting());
+        eventPublisher.publishEvent(new LecturerDisplayChanged(lecturerId));
+        return mapper.toLecturerProfileResponse(lecturer);
     }
 
     @Transactional

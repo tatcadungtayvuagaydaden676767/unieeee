@@ -60,6 +60,7 @@ export function SectionDetailInspector({
             />
           </div>
           <p className="page-subtitle tabular-nums" style={{ marginTop: '0.25rem' }}>
+            Giảng viên · {detail?.lecturerDisplayName ?? summary.lecturerDisplayName ?? 'Chưa phân công'}<br />
             Số tín chỉ: {summary.credits} TC | Sĩ số tối thiểu: {summary.minCapacity} | Tối đa:{' '}
             {summary.maxCapacity}
           </p>

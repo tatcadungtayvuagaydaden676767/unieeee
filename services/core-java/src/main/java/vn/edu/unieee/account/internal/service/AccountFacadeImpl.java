@@ -11,6 +11,7 @@ import vn.edu.unieee.account.dto.LecturerProfileResponse;
 import vn.edu.unieee.account.dto.RecordStudentCourseResultRequest;
 import vn.edu.unieee.account.dto.StudentCourseResultResponse;
 import vn.edu.unieee.account.dto.StudentProfileResponse;
+import vn.edu.unieee.account.dto.UpdateLecturerDisplayRequest;
 import vn.edu.unieee.account.dto.UpdateLecturerStatusRequest;
 import vn.edu.unieee.account.dto.UpdateStudentAcademicStatusRequest;
 import vn.edu.unieee.account.dto.UpdateStudentFinancialRequest;
@@ -40,6 +41,11 @@ public class AccountFacadeImpl implements AccountFacade {
     @Override
     public List<LecturerProfileResponse> listLecturers() {
         return lecturerAccountService.listLecturers();
+    }
+
+    @Override
+    public LecturerProfileResponse updateLecturerDisplay(UUID lecturerId, UpdateLecturerDisplayRequest request) {
+        return lecturerAccountService.updateLecturerDisplay(lecturerId, request);
     }
 
     @Override

@@ -126,7 +126,7 @@ class ReadThroughCacheTest {
         assertThat(RedisCacheKeys.catalogCoursePrerequisites(sid))
             .isEqualTo("unieee:cache:catalog:course:" + sid + ":prerequisites");
         assertThat(RedisCacheKeys.catalogSectionDetail(42L))
-            .isEqualTo("unieee:cache:catalog:section:42:detail");
+            .isEqualTo("unieee:cache:catalog:section:v2:42:detail");
         assertThat(RedisCacheKeys.sectionSeats(42L))
             .isEqualTo("unieee:cache:section:42:seats");
     }

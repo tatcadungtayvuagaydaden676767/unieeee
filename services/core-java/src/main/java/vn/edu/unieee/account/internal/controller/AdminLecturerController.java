@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.edu.unieee.account.AccountFacade;
 import vn.edu.unieee.account.dto.CreateLecturerRequest;
 import vn.edu.unieee.account.dto.LecturerProfileResponse;
+import vn.edu.unieee.account.dto.UpdateLecturerDisplayRequest;
 import vn.edu.unieee.account.dto.UpdateLecturerStatusRequest;
 
 @RestController
@@ -43,6 +44,15 @@ public class AdminLecturerController {
     @PreAuthorize("hasRole('ACADEMIC_ADMIN')")
     public LecturerProfileResponse getLecturer(@PathVariable UUID lecturerId) {
         return accountFacade.getLecturer(lecturerId);
+    }
+
+    @PatchMapping("/{lecturerId}/display")
+    @PreAuthorize("hasRole('ACADEMIC_ADMIN')")
+    public LecturerProfileResponse updateLecturerDisplay(
+        @PathVariable UUID lecturerId,
+        @Valid @RequestBody UpdateLecturerDisplayRequest request
+    ) {
+        return accountFacade.updateLecturerDisplay(lecturerId, request);
     }
 
     @PatchMapping("/{lecturerId}/status")

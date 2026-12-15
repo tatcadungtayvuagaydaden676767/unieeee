@@ -14,6 +14,10 @@ public record UpdateCourseSectionRequest(
     @Min(value = 0, message = "Max capacity must not be negative")
     int maxCapacity,
 
-    List<@Valid ScheduleSlotRequest> scheduleSlots
+    List<@Valid ScheduleSlotRequest> scheduleSlots,
+    Boolean unassignLecturer
 ) {
+    public UpdateCourseSectionRequest(UUID lecturerId, int min, int max, List<ScheduleSlotRequest> slots) {
+        this(lecturerId, min, max, slots, false);
+    }
 }

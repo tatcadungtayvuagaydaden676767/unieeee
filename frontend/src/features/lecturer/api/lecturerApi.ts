@@ -17,6 +17,7 @@ export interface LecturerProfileResponse {
   email: string;
   departmentCode: string;
   academicTitle: string | null;
+  visiting?: boolean;
   status: LecturerStatus;
 }
 

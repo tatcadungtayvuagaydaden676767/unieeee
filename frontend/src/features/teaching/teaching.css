@@ -1,0 +1,15 @@
+.teaching-panel {
+  display: grid;
+  gap: .9rem;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 1rem;
+}
+.teaching-panel h3, .teaching-panel p { margin: 0; }
+.teaching-controls { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; }
+.teaching-controls .input, .teaching-controls .select { width: min(100%, 21rem); }
+.teaching-panel td { white-space: normal; min-width: 8rem; }
+.teaching-panel td:nth-child(2) { min-width: 15rem; }
+.teaching-warning { color: #a12914; font-weight: 600; }
+.teaching-slots { padding-block: .65rem; }
+.teaching-slots button { font-variant-numeric: tabular-nums; }
+.teaching-slots button:hover { border-color: #bc3a13; color: #a12914; }

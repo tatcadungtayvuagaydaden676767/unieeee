@@ -1,3 +1,6 @@
+import { TeachingPanel } from '@/features/teaching/TeachingPanel';
+import { TermSchedule } from '@/features/teaching/TermSchedule';
+import { lecturerName, suggestSlots, timetableConstraints } from '@/features/teaching/scheduling';
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ApiClient } from '@/shared/api/useApiClient';
@@ -67,6 +70,7 @@ export function SectionsTab({
   loading,
   onSectionsChanged,
 }: SectionsTabProps) {
+  const [panel, setPanel] = useState<'schedule' | 'review' | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | SectionStatus>('ALL');
 
@@ -156,6 +160,7 @@ export function SectionsTab({
   const [params] = useSearchParams();
   const suggested = courses.find(course => course.id === params.get('course'));
   const openCreateForm = () => {
+    setPanel(null);
     setFormMode({ kind: 'create' });
     setFormCourseId(suggested?.id ?? courses[0]?.id ?? '');
     setFormSectionCode('');
@@ -169,6 +174,7 @@ export function SectionsTab({
   };
 
   const openEditForm = async (section: CourseSectionSummaryResponse) => {
+    setPanel(null);
     setFormMode({ kind: 'edit', section });
     setFormCourseId(section.courseId);
     setFormSectionCode(section.sectionCode);
@@ -210,13 +216,14 @@ export function SectionsTab({
       );
     } catch (error) {
       setActionError(error);
-      setFormSlots([createDefaultScheduleSlot()]);
+      setFormMode({ kind: 'closed' });
     } finally {
       setFormLoadingDetail(false);
     }
   };
 
   const updateSlotField = (index: number, patch: Partial<ScheduleSlotRequest>) => {
+    setFormValidationError(null);
     setFormSlots((prev) =>
       prev.map((slot, idx) => (idx === index ? { ...slot, ...patch } : slot)),
     );
@@ -229,6 +236,15 @@ export function SectionsTab({
   const handleRemoveSlot = (index: number) => {
     setFormSlots((prev) => (prev.length <= 1 ? prev : prev.filter((_, idx) => idx !== index)));
   };
+
+  const scheduleLocked = formMode.kind === 'edit' && (
+    selectedTerm?.status === 'REGISTRATION_OPEN' || formMode.section.enrolledCount > 0
+  );
+  const slotChecks = useMemo(() => formSlots.map((slot, index) => {
+    const conflict = timetableConstraints(sections, formMode.kind === 'edit' ? formMode.section.id : undefined,
+      formLecturerId, formSlots.filter((_, i) => i !== index));
+    return { warning: conflict(slot), suggestions: suggestSlots(slot, conflict) };
+  }), [sections, formMode, formLecturerId, formSlots]);
 
   const validateSectionForm = (): {
     minCap: number;
@@ -298,6 +314,11 @@ export function SectionsTab({
       });
     }
 
+    const conflict = slotChecks.find(check => check.warning);
+    if (conflict) {
+      setFormValidationError(conflict.warning);
+      return null;
+    }
     return { minCap, maxCap, slots: cleanedSlots };
   };
 
@@ -331,6 +352,7 @@ export function SectionsTab({
         setActionNotice(`Đã tạo lớp học phần ${saved.sectionCode} thành công.`);
       } else {
         saved = await updateCourseSection(api, formMode.section.id, {
+          unassignLecturer: !formLecturerId && !!formMode.section.lecturerId,
           lecturerId: formLecturerId ? formLecturerId : null,
           minCapacity: validated.minCap,
           maxCapacity: validated.maxCap,
@@ -451,6 +473,27 @@ export function SectionsTab({
         </div>
       ) : null}
 
+      {formMode.kind === 'closed' && <>
+        <div className="teaching-controls">
+          <button className="btn" aria-expanded={panel === 'schedule'}
+            onClick={() => setPanel(panel === 'schedule' ? null : 'schedule')}>
+            Lịch phòng và giảng viên
+          </button>
+          {selectedTerm.status !== 'COMPLETED' && <button className="btn" aria-expanded={panel === 'review'}
+            onClick={() => setPanel(panel === 'review' ? null : 'review')}>
+            Duyệt đăng ký dạy
+          </button>}
+        </div>
+        {panel === 'schedule' && <TermSchedule key={selectedTerm.id} sections={sections} />}
+        {panel === 'review' && selectedTerm.status !== 'COMPLETED' &&
+          <TeachingPanel key={selectedTerm.id} mode="review" api={api} termId={selectedTerm.id}
+            lecturers={lecturers} onDecision={async () => {
+              setSelectedDetail(null);
+              setSelectedSectionId(null);
+              await onSectionsChanged();
+            }} />}
+      </>}
+
       <div className="admin-ops-filter-bar">
         <div className="admin-ops-filter-controls">
           <label className="field-group admin-ops-search-field">
@@ -510,7 +553,7 @@ export function SectionsTab({
                   : `Chỉnh sửa lớp ${formMode.section.sectionCode}`}
               </h2>
               <p className="page-subtitle">
-                Thiết lập sĩ số, giảng viên phụ trách và lịch học bitmask 20 tuần.
+                Chọn giảng viên hoặc để trống để nhận đơn đăng ký dạy.
               </p>
             </div>
             <button
@@ -575,10 +618,10 @@ export function SectionsTab({
                     value={formLecturerId}
                     onChange={(event) => setFormLecturerId(event.target.value)}
                   >
-                    <option value="">— Chưa phân công —</option>
-                    {lecturers.map((lecturer) => (
+                    <option value="">Chưa phân công · Nhận đăng ký dạy</option>
+                    {lecturers.filter(t => t.status === "ACTIVE" || t.id === formLecturerId).map((lecturer) => (
                       <option key={lecturer.id} value={lecturer.id}>
-                        {lecturer.lecturerCode} — {lecturer.fullName}
+                        {lecturer.lecturerCode} — {lecturerName(lecturer)}
                       </option>
                     ))}
                   </select>
@@ -607,12 +650,14 @@ export function SectionsTab({
                 </label>
               </div>
 
-              <div className="admin-ops-slot-list">
+              <fieldset className="admin-ops-slot-list" disabled={scheduleLocked}
+                style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
                 <div className="admin-ops-slot-header">
                   <div>
-                    <h3 style={{ margin: 0 }}>Lịch học & Chuỗi bitmask 20 tuần</h3>
+                    <h3 style={{ margin: 0 }}>Xếp lịch học</h3>
                     <span className="text-muted" style={{ fontSize: '0.84rem' }}>
-                      Hỗ trợ nhiều khung giờ trong tuần (1–7 ngày, tiết 1–16).
+                       {scheduleLocked ? 'Lịch đã khóa vì cổng đang mở hoặc lớp đã có sinh viên.' :
+                        'Chọn phòng, tiết và tuần học. Đổi lịch sẽ đóng các đơn đăng ký dạy đang chờ.'}
                     </span>
                   </div>
                   <button type="button" className="btn btn-sm" onClick={handleAddSlot}>
@@ -776,12 +821,23 @@ export function SectionsTab({
                       })}
                     </div>
 
-                    <div className="text-muted mono" style={{ fontSize: '0.78rem' }}>
-                      weeksMask: {slot.weeksMask}
-                    </div>
+                    {slotChecks[index].warning && <p className="teaching-warning" role="alert">
+                      {slotChecks[index].warning}
+                    </p>}
+                    {!scheduleLocked && <div className="teaching-controls teaching-slots">
+                      {!slot.roomCode.trim() ? 'Nhập phòng để tìm giờ trống.' : !slotChecks[index].suggestions.length ?
+                        'Không tìm thấy giờ trống khác.' : <>
+                        <strong>Gợi ý giờ trống</strong>
+                        {slotChecks[index].suggestions.map(suggestion =>
+                          <button type="button" className="btn btn-sm" key={suggestion.dayOfWeek}
+                            onClick={() => updateSlotField(index, suggestion)}>
+                            {DAY_OPTIONS[suggestion.dayOfWeek - 1].label} · tiết {suggestion.startPeriod}–{suggestion.startPeriod + suggestion.periodCount - 1}
+                          </button>)}
+                      </>}
+                    </div>}
                   </div>
                 ))}
-              </div>
+              </fieldset>
 
               {formValidationError ? (
                 <div className="problem-alert" role="alert">
@@ -917,12 +973,13 @@ export function SectionsTab({
                           {section.courseCode}
                         </span>
                         <span style={{ fontWeight: 550 }}>{section.courseName}</span>
+                        {section.schedules?.length ? <small>{formatScheduleSlotsVi(section.schedules)}</small> : null}
                       </div>
                     </td>
                     <td className="tabular-nums">{section.credits}</td>
                     <td>
                       {lecturer
-                        ? `${lecturer.academicTitle ? `${lecturer.academicTitle} ` : ''}${lecturer.fullName}`
+                        ? lecturerName(lecturer)
                         : 'Chưa phân công'}
                     </td>
                     <td className="tabular-nums">
@@ -1046,7 +1103,7 @@ export function SectionsTab({
                   <span className="admin-ops-kv-label">Giảng viên</span>
                   <span className="admin-ops-kv-value">
                     {selectedDetail.lecturerId && lecturerMap.get(selectedDetail.lecturerId)
-                      ? lecturerMap.get(selectedDetail.lecturerId)?.fullName
+                      ? lecturerName(lecturerMap.get(selectedDetail.lecturerId)!)
                       : 'Chưa phân công'}
                   </span>
                 </div>

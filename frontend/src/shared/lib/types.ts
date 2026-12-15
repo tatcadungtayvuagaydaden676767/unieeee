@@ -89,6 +89,8 @@ export interface CourseSectionSummaryResponse {
   courseName: string;
   credits: number;
   lecturerId: string | null;
+  lecturerDisplayName?: string | null;
+  schedules?: ScheduleSlotResponse[];
   sectionCode: string;
   minCapacity: number;
   maxCapacity: number;

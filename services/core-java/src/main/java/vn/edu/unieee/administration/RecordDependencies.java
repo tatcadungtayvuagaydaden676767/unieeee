@@ -27,6 +27,15 @@ class RecordDependencies {
                 + "where s.id=? and t.status not in ('PLANNING','COMPLETED','SURVEY_CLOSED')", id);
         }
         if (action == RESTORE) {
+            if (type == RecordType.SECTION) {
+                jdbc.queryForObject("""
+                    select id from catalog.academic_terms where id = (
+                        select term_id from catalog.course_sections where id=?
+                    ) for update
+                    """, java.util.UUID.class, id);
+                String conflict = jdbc.queryForObject("select catalog.schedule_collision(?)", String.class, id);
+                if (conflict != null) throw new AcademicConflict("Trùng phòng hoặc giảng viên với lớp " + conflict);
+            }
             checkParents(type, id);
             return;
         }

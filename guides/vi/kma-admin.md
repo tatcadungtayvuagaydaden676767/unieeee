@@ -19,6 +19,17 @@ Mỗi năm nhập học tăng một số. Dùng hai chữ số từ 01 tới 99.
 4. Tạo học kỳ thực tế trong **Học kỳ**. Trong chương trình khung, chọn kỳ gợi ý và học kỳ thực tế ở **Đối chiếu lớp theo học kỳ** để xem môn còn thiếu lớp hoặc giảng viên. **Lập lớp** chuyển sang màn hình lớp, chọn sẵn học kỳ và gợi ý môn khi mở biểu mẫu. Kiểm tra mã lớp, lịch, phòng, giảng viên và sĩ số trước khi lưu và mở từng lớp.
 5. Trong **Tài khoản SV & GV**, chọn khoa và năm nhập học khi cấp tài khoản sinh viên. Danh sách ngành tự lọc theo khoa. Nếu chưa có ngành, hãy tạo ngành trước. Khi mở khảo sát hoặc tạo đợt đăng ký, có thể chọn nhanh nhiều khóa theo năm. Để trống danh sách nếu muốn áp dụng cho tất cả. Môn trong chương trình và lớp mở không tự kích hoạt cổng đăng ký. Xem [quy trình vận hành](./operations-and-hotpath.md) để chuẩn bị quy chế, đợt và cổng đăng ký.
 
+## Xếp lịch và duyệt đăng ký dạy
+
+Sau khi cập nhật, chạy lại frontend và core-java. Flyway V007 giữ các tài khoản cũ và mặc định xếp vào nhóm giảng viên của trường.
+
+1. **Tài khoản SV & GV → Giảng viên**. Chọn loại giảng viên, nhập học hàm hoặc học vị và họ tên ở các ô riêng. Với tên Nguyễn An và học vị TS., sinh viên thấy **TS. Nguyễn An** hoặc **GVM TS. Nguyễn An**. Hệ thống thêm GVM tự động. Để sửa tài khoản cũ, mở chi tiết hồ sơ và chọn **Tên giảng viên trên lịch học → Lưu thông tin hiển thị**. Hồ sơ cũ chưa có học vị sẽ chỉ hiện họ tên đến khi được bổ sung.
+2. **Lớp học phần & Lịch học → Mở lớp học phần mới**. Chọn học kỳ, môn, mã lớp và sĩ số. Mỗi buổi cần thứ, tiết bắt đầu, số tiết, phòng và các tuần học. Sau khi nhập phòng, bấm vào một giờ trống gợi ý để đổi thứ và tiết bắt đầu. Nút **Lịch phòng và giảng viên** cho phép xem theo tuần. Các lớp cùng học kỳ có thể dùng chung phòng vào cùng giờ nếu không trùng tuần.
+3. Để **Chưa phân công** khi muốn nhận đơn. Giảng viên đang công tác có thể chọn **Đăng ký dạy** trong cổng giảng viên, tìm lớp nháp hoặc lớp đang mở đã có lịch và gửi đơn. Giảng viên có thể rút đơn đang chờ. Chọn **Chỉ hiện đơn của tôi** để xem trạng thái gần nhất của từng lớp. Phòng đào tạo vẫn có thể phân công trực tiếp.
+4. **Lớp học phần & Lịch học → Duyệt đăng ký dạy**. So sánh giảng viên, lớp và lịch trước khi duyệt hoặc từ chối. Một lớp chỉ có một giảng viên. Phê duyệt ghi tên lên lịch và đóng các đơn còn chờ của cùng lớp. Hệ thống kiểm tra lại trùng giờ khi duyệt. Nếu hai đơn cùng giờ của một giảng viên đang chờ, sau khi duyệt một đơn, đơn còn lại cần được từ chối hoặc rút.
+5. Đổi phòng hoặc khung giờ làm hết hiệu lực đơn chờ của lớp. Giảng viên có thể gửi lại nếu lớp còn trống. Chỉ đổi lịch trước khi có sinh viên ghi danh và khi cổng đăng ký đã đóng. Để gỡ phân công, chọn **Sửa → Chưa phân công** rồi lưu. Sau khi duyệt lớp nháp, phòng đào tạo vẫn cần mở lớp để sinh viên nhìn thấy.
+6. **Đăng ký học phần → Xếp lịch thử**. Sinh viên ghép các lớp đang mở với lớp đã đăng ký, xem cảnh báo trùng tiết và lọc theo tuần. Lịch thử chỉ lưu trong trang hiện tại. Để giữ chỗ, sinh viên cần đăng ký từng lớp khi cổng mở.
+
 ## Xóa và khôi phục
 
 Vào **Xóa & khôi phục** ở đường dẫn `/admin/records`. Chọn loại dữ liệu, tìm mã hoặc tên và chọn tối đa 50 mục trên trang. Xác nhận thao tác rồi xem kết quả từng mục. Một mục bị từ chối không hủy các mục đã hoàn tất.

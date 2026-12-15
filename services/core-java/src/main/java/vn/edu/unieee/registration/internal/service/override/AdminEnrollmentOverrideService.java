@@ -357,7 +357,9 @@ public class AdminEnrollmentOverrideService {
             detail.maxCapacity(),
             detail.enrolledCount(),
             detail.availableSeats(),
-            detail.status()
+            detail.status(),
+            detail.lecturerDisplayName(),
+            detail.schedules()
         );
     }
 

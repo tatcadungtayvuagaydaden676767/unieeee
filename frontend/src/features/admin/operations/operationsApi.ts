@@ -35,6 +35,7 @@ export interface UpdateCourseSectionRequest {
   minCapacity: number;
   maxCapacity: number;
   scheduleSlots?: ScheduleSlotRequest[];
+  unassignLecturer?: boolean;
 }
 
 export interface CancelCourseSectionRequest {
@@ -60,6 +61,7 @@ export interface LecturerProfileResponse {
   email: string;
   departmentCode: string;
   academicTitle: string | null;
+  visiting?: boolean;
   status: LecturerStatus;
 }
 
@@ -69,6 +71,7 @@ export interface CreateLecturerRequest {
   email: string;
   departmentCode: string;
   academicTitle?: string | null;
+  visiting: boolean;
   initialPassword: string;
 }
 

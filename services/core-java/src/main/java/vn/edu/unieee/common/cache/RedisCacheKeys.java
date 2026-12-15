@@ -39,11 +39,11 @@ public final class RedisCacheKeys {
     }
 
     public static String catalogTermSections(UUID termId) {
-        return "unieee:cache:catalog:sections:term:" + termId;
+        return "unieee:cache:catalog:sections:v2:term:" + termId;
     }
 
     public static String catalogSectionDetail(Long sectionId) {
-        return "unieee:cache:catalog:section:" + sectionId + ":detail";
+        return "unieee:cache:catalog:section:v2:" + sectionId + ":detail";
     }
 
     public static String sectionSeats(Long sectionId) {

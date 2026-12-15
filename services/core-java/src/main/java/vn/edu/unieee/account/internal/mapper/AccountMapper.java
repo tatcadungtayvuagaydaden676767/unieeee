@@ -23,6 +23,7 @@ public class AccountMapper {
             lecturer.getEmail(),
             lecturer.getDepartmentCode(),
             lecturer.getAcademicTitle(),
+            lecturer.isVisiting(),
             lecturer.getStatus().name()
         );
     }

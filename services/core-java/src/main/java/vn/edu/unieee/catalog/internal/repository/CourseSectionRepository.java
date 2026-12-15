@@ -13,12 +13,22 @@ import vn.edu.unieee.catalog.internal.domain.section.CourseSection;
 
 public interface CourseSectionRepository extends JpaRepository<CourseSection, Long> {
 
+    @Query(value = "select catalog.schedule_collision(:sectionId)", nativeQuery = true)
+    Optional<String> findScheduleCollision(@Param("sectionId") Long sectionId);
+
+    interface SectionKey {
+        Long getId();
+        UUID getTermId();
+    }
+
+    List<SectionKey> findAllByLecturerId(UUID lecturerId);
+
     boolean existsBySectionCode(String sectionCode);
 
     @EntityGraph(attributePaths = {"course", "schedules"})
     Optional<CourseSection> findWithDetailsById(Long id);
 
-    @EntityGraph(attributePaths = {"course"})
+    @EntityGraph(attributePaths = {"course", "schedules"})
     List<CourseSection> findByTermIdOrderBySectionCodeAsc(UUID termId);
 
     @EntityGraph(attributePaths = {"course", "schedules"})

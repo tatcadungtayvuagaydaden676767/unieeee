@@ -1,3 +1,6 @@
+import { TrialSchedule } from './components/TrialSchedule';
+import { formatSlotVi } from '@/shared/lib/scheduleBitmask';
+import { weekRanges } from '@/features/teaching/scheduling';
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApiClient } from '@/shared/api/useApiClient';
@@ -888,6 +891,7 @@ export default function StudentEnrollmentPage() {
       return (
         sec.courseCode.toLowerCase().includes(query) ||
         sec.courseName.toLowerCase().includes(query) ||
+        sec.lecturerDisplayName?.toLowerCase().includes(query) ||
         sec.sectionCode.toLowerCase().includes(query)
       );
     });
@@ -1135,6 +1139,7 @@ export default function StudentEnrollmentPage() {
                         {sec ? (
                           <>
                             <span className="mono">{sec.courseCode}</span> — {sec.courseName}
+                            <div className="text-muted">{sec.lecturerDisplayName ?? 'Chưa phân công'}</div>
                           </>
                         ) : (
                           <span className="mono">{item.courseId}</span>
@@ -1188,6 +1193,8 @@ export default function StudentEnrollmentPage() {
         )}
       </section>
 
+      <TrialSchedule key={selectedTermId} enrolledIds={activeEnrolledSectionIds} sections={visibleSections} />
+
       {/* Section Inspector Drawer / Panel */}
       <div ref={inspector} className="section-anchor" />
       {inspectedSummary ? (
@@ -1215,11 +1222,11 @@ export default function StudentEnrollmentPage() {
 
           <div className="student-toolbar-controls">
             <label className="field-group">
-              <span className="field-label">Tìm môn / mã lớp</span>
+              <span className="field-label">Tìm môn, lớp, giảng viên</span>
               <input
                 type="search"
                 className="input"
-                placeholder="VD: CS201, Lập trình..."
+                placeholder="Mã lớp, môn, giảng viên…"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
@@ -1256,7 +1263,8 @@ export default function StudentEnrollmentPage() {
                 <tr>
                   <th>Mã lớp</th>
                   <th>Mã HP</th>
-                  <th>Tên học phần</th>
+                  <th>Học phần và giảng viên</th>
+                  <th>Lịch học</th>
                   <th>TC</th>
                   <th>Chỗ trống / Sĩ số</th>
                   <th>Trạng thái</th>
@@ -1294,7 +1302,14 @@ export default function StudentEnrollmentPage() {
                     <tr key={sec.id}>
                       <td className="mono">{sec.sectionCode}</td>
                       <td className="mono">{sec.courseCode}</td>
-                      <td>{sec.courseName}</td>
+                      <td><strong>{sec.courseName}</strong>
+                        <div>{sec.lecturerDisplayName ?? 'Chưa phân công'}</div>
+                      </td>
+                      <td>{sec.schedules?.length ? sec.schedules.map((slot, i) => (
+                        <div key={i}>{formatSlotVi(slot)}
+                          <div className="text-muted">Tuần {weekRanges(slot.weeksMask)}</div>
+                        </div>
+                      )) : 'Chưa xếp lịch'}</td>
                       <td className="tabular-nums">{sec.credits}</td>
                       <td className="seat-cell tabular-nums">
                         <span className={availableSeats <= 0 ? 'seat-available-zero' : ''}>

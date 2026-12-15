@@ -19,6 +19,27 @@ public record CourseSectionDetailResponse(
     String scheduleBitmaskHex,
     String status,
     String cancelReason,
-    List<ScheduleSlotResponse> schedules
+    List<ScheduleSlotResponse> schedules,
+    String lecturerDisplayName
 ) {
+    public CourseSectionDetailResponse(
+        Long id,
+        UUID termId,
+        UUID courseId,
+        String courseCode,
+        String courseName,
+        int credits,
+        UUID lecturerId,
+        String sectionCode,
+        int minCapacity,
+        int maxCapacity,
+        int enrolledCount,
+        int availableSeats,
+        String scheduleBitmaskHex,
+        String status,
+        String cancelReason,
+        List<ScheduleSlotResponse> schedules
+    ) {
+        this(id, termId, courseId, courseCode, courseName, credits, lecturerId, sectionCode, minCapacity, maxCapacity, enrolledCount, availableSeats, scheduleBitmaskHex, status, cancelReason, schedules, null);
+    }
 }

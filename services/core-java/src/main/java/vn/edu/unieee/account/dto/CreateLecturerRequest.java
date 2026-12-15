@@ -27,6 +27,11 @@ public record CreateLecturerRequest(
 
     @NotBlank(message = "Initial password is required")
     @Size(min = 8, max = 128, message = "Initial password must be between 8 and 128 characters")
-    String initialPassword
+    String initialPassword,
+    Boolean visiting
 ) {
+    public CreateLecturerRequest(String code, String name, String email, String department,
+                                 String title, String password) {
+        this(code, name, email, department, title, password, false);
+    }
 }

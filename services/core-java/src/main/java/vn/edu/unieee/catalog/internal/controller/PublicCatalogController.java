@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CourseResponse;
-import vn.edu.unieee.catalog.dto.CourseSectionSummaryResponse;
 
 /**
  * Public read-only catalog endpoints backed by Nginx {@code proxy_cache_lock on}
@@ -33,10 +32,17 @@ public class PublicCatalogController {
 
     private final CatalogFacade catalogFacade;
 
+    public record PublicSection(Long id, UUID termId, UUID courseId, String courseCode, String courseName,
+                                int credits, String sectionCode, int minCapacity, int maxCapacity,
+                                int enrolledCount, int availableSeats, String status) {}
+
     @GetMapping("/sections")
-    public ResponseEntity<List<CourseSectionSummaryResponse>> listPublicOpenSections(@RequestParam UUID termId) {
-        List<CourseSectionSummaryResponse> openSections = catalogFacade.listSectionsByTerm(termId).stream()
+    public ResponseEntity<List<PublicSection>> listPublicOpenSections(@RequestParam UUID termId) {
+        List<PublicSection> openSections = catalogFacade.listSectionsByTerm(termId).stream()
             .filter(section -> "OPEN".equals(section.status()))
+            .map(s -> new PublicSection(s.id(), s.termId(), s.courseId(), s.courseCode(), s.courseName(),
+                s.credits(), s.sectionCode(), s.minCapacity(), s.maxCapacity(), s.enrolledCount(),
+                s.availableSeats(), s.status()))
             .toList();
         return ResponseEntity.ok()
             .cacheControl(OPEN_SECTIONS_CACHE)

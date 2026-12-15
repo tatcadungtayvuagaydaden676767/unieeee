@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import vn.edu.unieee.catalog.dto.CancelCourseSectionRequest;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
 import vn.edu.unieee.catalog.dto.CourseSectionSummaryResponse;
@@ -30,6 +31,7 @@ import vn.edu.unieee.catalog.internal.mapper.CatalogMapper;
 import vn.edu.unieee.catalog.internal.repository.AcademicTermRepository;
 import vn.edu.unieee.catalog.internal.repository.CourseRepository;
 import vn.edu.unieee.catalog.internal.repository.CourseSectionRepository;
+import vn.edu.unieee.common.academic.LecturerDisplayChanged;
 import vn.edu.unieee.common.cache.ReadCacheProperties;
 import vn.edu.unieee.common.cache.ReadThroughCache;
 import vn.edu.unieee.common.cache.RedisCacheKeys;
@@ -47,9 +49,19 @@ public class CourseSectionService {
     private final ReadCacheProperties readCacheProperties;
     private final CatalogSectionSeatOverlay seatOverlay;
 
+    @TransactionalEventListener
+    public void onLecturerDisplayChanged(LecturerDisplayChanged event) {
+        var keys = new java.util.HashSet<String>();
+        for (var section : sectionRepository.findAllByLecturerId(event.lecturerId())) {
+            keys.add(RedisCacheKeys.catalogSectionDetail(section.getId()));
+            keys.add(RedisCacheKeys.catalogTermSections(section.getTermId()));
+        }
+        if (!keys.isEmpty()) readThroughCache.evictAll(keys);
+    }
+
     @Transactional
     public CourseSectionDetailResponse createSection(CreateCourseSectionRequest request) {
-        if (!termRepository.existsById(request.termId())) {
+        if (termRepository.lockForScheduling(request.termId()).isEmpty()) {
             throw new CatalogResourceNotFoundException(
                 "ACADEMIC_TERM_NOT_FOUND",
                 "Academic term not found: " + request.termId()
@@ -83,6 +95,7 @@ public class CourseSectionService {
         }
 
         CourseSection saved = sectionRepository.saveAndFlush(section);
+        checkRoom(saved);
         eventPublisher.publishEvent(new CatalogSectionChangedEvent(
             saved.getId(),
             saved.getTermId(),
@@ -158,10 +171,24 @@ public class CourseSectionService {
 
     @Transactional
     public CourseSectionDetailResponse updateSection(Long sectionId, UpdateCourseSectionRequest request) {
+        UUID termId = sectionRepository.findTermIdById(sectionId)
+            .orElseThrow(() -> new CatalogResourceNotFoundException("COURSE_SECTION_NOT_FOUND", "Không tìm thấy lớp."));
+        String termStatus = termRepository.lockForScheduling(termId)
+            .orElseThrow(() -> new CatalogResourceNotFoundException("ACADEMIC_TERM_NOT_FOUND", "Không tìm thấy học kỳ."));
         CourseSection section = findWithDetailsOrThrow(sectionId);
         boolean capacityChanged = section.getMinCapacity() != request.minCapacity()
             || section.getMaxCapacity() != request.maxCapacity();
-        boolean scheduleUpdated = request.scheduleSlots() != null && !request.scheduleSlots().isEmpty();
+        boolean scheduleUpdated = request.scheduleSlots() != null && !request.scheduleSlots().isEmpty()
+            && !sameSchedule(section, request.scheduleSlots());
+        if (scheduleUpdated && (section.getEnrolledCount() > 0 || "REGISTRATION_OPEN".equals(termStatus))) {
+            throw new CatalogConflictException("SCHEDULE_LOCKED", "Không thể đổi lịch khi đang đăng ký hoặc lớp đã có sinh viên.");
+        }
+        if (Boolean.TRUE.equals(request.unassignLecturer())) {
+            if (request.lecturerId() != null) {
+                throw new CatalogConflictException("INVALID_ASSIGNMENT", "Chỉ chọn một thao tác phân công.");
+            }
+            section.assignLecturer(null);
+        }
 
         section.updateCapacity(request.minCapacity(), request.maxCapacity());
 
@@ -187,6 +214,7 @@ public class CourseSectionService {
         }
 
         CourseSection saved = sectionRepository.saveAndFlush(section);
+        if (scheduleUpdated) checkRoom(saved);
         Instant now = Instant.now();
         if (capacityChanged) {
             eventPublisher.publishEvent(new CourseSectionCapacityUpdatedEvent(
@@ -294,6 +322,20 @@ public class CourseSectionService {
         sectionRepository.findTermIdById(sectionId).ifPresent(termId ->
             eventPublisher.publishEvent(new CatalogSectionChangedEvent(sectionId, termId, true, Instant.now()))
         );
+    }
+
+    private static boolean sameSchedule(CourseSection section, List<ScheduleSlotRequest> slots) {
+        var existing = section.getSchedules().stream()
+            .map(s -> new ScheduleSlotInput(s.getDayOfWeek(), s.getStartPeriod(), s.getPeriodCount(),
+                s.getWeeksMask(), s.getRoomCode())).toList();
+        var incoming = toSlotInputs(slots);
+        return existing.size() == incoming.size() && incoming.containsAll(existing);
+    }
+
+    private void checkRoom(CourseSection saved) {
+        sectionRepository.findScheduleCollision(saved.getId()).ifPresent(code -> {
+            throw new CatalogConflictException("ROOM_SCHEDULE_CONFLICT", "Phòng học trùng lịch với lớp " + code);
+        });
     }
 
     private void ensureLecturerHasNoConflict(

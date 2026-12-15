@@ -495,6 +495,7 @@ describe('AdminOperationsPage', () => {
           fullName: body.fullName,
           email: body.email,
           departmentCode: body.departmentCode,
+          visiting: body.visiting,
           academicTitle: body.academicTitle ?? null,
           status: 'ACTIVE',
         };
@@ -504,6 +505,12 @@ describe('AdminOperationsPage', () => {
 
       if (url === '/api/v1/admin/lecturers/lec-2' && method === 'GET') {
         return jsonResponse(lecturersStore.find((l) => l.id === 'lec-2'));
+      }
+
+      if (url === '/api/v1/admin/lecturers/lec-2/display' && method === 'PATCH') {
+        const target = lecturersStore.find((l) => l.id === 'lec-2')!;
+        Object.assign(target, JSON.parse(String(init?.body)));
+        return jsonResponse(target);
       }
 
       if (url === '/api/v1/admin/lecturers/lec-2/status' && method === 'PATCH') {
@@ -571,6 +578,9 @@ describe('AdminOperationsPage', () => {
     const lecForm = screen.getByRole('form', { name: 'Biểu mẫu cấp tài khoản giảng viên' });
     await user.type(within(lecForm).getByLabelText('Mã giảng viên'), 'GV002');
     await user.type(within(lecForm).getByLabelText('Họ và tên giảng viên'), 'Trần Văn Bình');
+    await user.selectOptions(within(lecForm).getByLabelText('Loại giảng viên'), 'guest');
+    await user.type(within(lecForm).getByLabelText('Học hàm / Học vị'), 'TS.');
+    expect(within(lecForm).getByText('GVM TS. Trần Văn Bình')).toBeInTheDocument();
     await user.type(within(lecForm).getByLabelText('Email công vụ'), 'gv002@unieee.edu.vn');
     await user.type(
       within(lecForm).getByLabelText('Mật khẩu khởi tạo (tối thiểu 8 ký tự)'),
@@ -578,6 +588,12 @@ describe('AdminOperationsPage', () => {
     );
     await user.click(within(lecForm).getByRole('button', { name: 'Tạo tài khoản giảng viên' }));
     await screen.findByText('Đã cấp tài khoản giảng viên GV002 (Trần Văn Bình).');
+    expect(lecturersStore.at(-1)).toMatchObject({ visiting: true, academicTitle: 'TS.' });
+    const display = within(await screen.findByRole('form', { name: 'Tên giảng viên trên lịch học' }));
+    await user.selectOptions(display.getByLabelText('Loại giảng viên'), 'staff');
+    await user.click(display.getByRole('button', { name: 'Lưu thông tin hiển thị' }));
+    await screen.findByText('Đã cập nhật tên trên lịch học thành TS. Trần Văn Bình.');
+    expect(lecturersStore.at(-1)).toMatchObject({ visiting: false });
 
     const lecStatusForm = await screen.findByRole('form', {
       name: 'Cập nhật trạng thái giảng viên',
@@ -752,6 +768,9 @@ describe('AdminOperationsPage', () => {
     const createForm = screen.getByRole('form', { name: 'Biểu mẫu tạo lớp học phần' });
     await user.type(within(createForm).getByLabelText('Mã lớp học phần'), 'CS201-99');
     await user.type(within(createForm).getByLabelText('Phòng học khung giờ 1'), 'H1-301');
+    expect(within(createForm).getByText('Phòng đã dành cho lớp CS201-01')).toBeInTheDocument();
+    await user.click(within(createForm).getByRole('button', { name: 'Thứ 2 · tiết 4–6' }));
+    expect(within(createForm).getByLabelText('Tiết bắt đầu khung giờ 1')).toHaveValue(4);
     await user.click(within(createForm).getByRole('button', { name: 'Lưu lớp học phần' }));
 
     await waitFor(() => {

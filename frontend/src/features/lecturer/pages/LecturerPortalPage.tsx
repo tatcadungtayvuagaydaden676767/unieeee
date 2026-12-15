@@ -1,3 +1,5 @@
+import { TeachingPanel } from '@/features/teaching/TeachingPanel';
+import { lecturerName } from '@/features/teaching/scheduling';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -11,7 +13,6 @@ import {
 } from '@/features/lecturer/api/lecturerApi';
 import { useLecturerLiveSeats } from '@/features/lecturer/hooks/useLecturerLiveSeats';
 import {
-  formatLecturerDisplayName,
   getLecturerStatusTone,
   getSectionStatusTone,
   getSseStatusBadge,
@@ -39,7 +40,7 @@ import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { WeeklyTimetableGrid, type TimetableEntry } from '@/shared/ui/WeeklyTimetableGrid';
 
-type LecturerPortalTab = 'sections' | 'timetable';
+type LecturerPortalTab = 'sections' | 'timetable' | 'apply';
 
 function formatSectionWeeksSummary(section: CourseSectionDetailResponse): string {
   if (section.schedules.length === 0) {
@@ -78,6 +79,11 @@ export default function LecturerPortalPage() {
   const [activeTab, setActiveTab] = useState<LecturerPortalTab>('sections');
   const [selectedWeek, setSelectedWeek] = useState<number | 'ALL'>('ALL');
   const [reloadCounter, setReloadCounter] = useState(0);
+
+  function showTeaching(tab: 'sections' | 'timetable') {
+    if (activeTab === 'apply') setReloadCounter(n => n + 1);
+    setActiveTab(tab);
+  }
 
   const loadInitialData = useCallback(async () => {
     setInitialLoading(true);
@@ -299,7 +305,7 @@ export default function LecturerPortalPage() {
             <div className="lecturer-kv">
               <span className="lecturer-kv-label">Họ và tên</span>
               <span className="lecturer-kv-value">
-                {formatLecturerDisplayName(profile.fullName, profile.academicTitle)}
+                {lecturerName(profile)}
               </span>
             </div>
             <div className="lecturer-kv">
@@ -384,7 +390,7 @@ export default function LecturerPortalPage() {
               aria-selected={activeTab === 'sections'}
               aria-controls="lecturer-panel-sections"
               className={`lecturer-tab ${activeTab === 'sections' ? 'active' : ''}`}
-              onClick={() => setActiveTab('sections')}
+              onClick={() => showTeaching('sections')}
             >
               <ClipboardListIcon />
               Lớp học phần phụ trách
@@ -398,15 +404,24 @@ export default function LecturerPortalPage() {
               aria-selected={activeTab === 'timetable'}
               aria-controls="lecturer-panel-timetable"
               className={`lecturer-tab ${activeTab === 'timetable' ? 'active' : ''}`}
-              onClick={() => setActiveTab('timetable')}
+              onClick={() => showTeaching('timetable')}
             >
               <CalendarIcon />
               Lịch giảng dạy theo tuần
             </button>
+            <button type="button" role="tab" id="lecturer-tab-apply" aria-selected={activeTab === 'apply'}
+              aria-controls="lecturer-panel-apply" className={`lecturer-tab ${activeTab === 'apply' ? 'active' : ''}`}
+              onClick={() => setActiveTab('apply')}>Đăng ký dạy</button>
           </div>
 
           {termLoading ? (
             <LoadingFallback label="Đang tải lớp học phần được phân công..." />
+          ) : activeTab === 'apply' ? (
+            <div role="tabpanel" id="lecturer-panel-apply" aria-labelledby="lecturer-tab-apply">
+              {selectedTerm?.status === 'COMPLETED' ? <p>Học kỳ đã kết thúc.</p> :
+                profile && selectedTerm && <TeachingPanel key={selectedTermId} mode="apply" api={api}
+                  termId={selectedTermId} profile={profile} />}
+            </div>
           ) : activeTab === 'sections' ? (
             <div
               role="tabpanel"
