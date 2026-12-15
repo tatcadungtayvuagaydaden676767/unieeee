@@ -64,6 +64,36 @@ class RecordsIntegrationTest {
     }
 
     @Test
+    void calendarDraftSupportsIndividualDatesAndOnlyReservesTheSelectedWeeks() throws Exception {
+        var term = catalog.createTerm(new CreateAcademicTermRequest("CAL-26","Lịch theo ngày",
+            LocalDate.of(2026,12,7), LocalDate.of(2027,3,1))).id();
+        var course = catalog.createCourse(new CreateCourseRequest("CAL-MATH","Toán",3,"CB")).id();
+        var item = planItem("CT-CAL","CT11",2026,course);
+        plans.add(term,List.of(item));
+        var slots = new java.util.StringJoiner(",");
+        for (int i = 0; i < 21; i++) {
+            int week = i / 3;
+            String mask = "0".repeat(week) + "1" + "0".repeat(19-week);
+            slots.add("""
+                {"dayOfWeek":%d,"startPeriod":1,"periodCount":3,"weeksMask":"%s","roomCode":"P%d"}
+                """.formatted(1 + (i % 3) * 2, mask, i));
+        }
+        mvc.perform(post("/api/v1/admin/term-plans/"+term+"/drafts")
+            .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN")))
+            .contentType(MediaType.APPLICATION_JSON).content("""
+                {"drafts":[{"itemIds":["%s"],"code":"CAL-1","capacity":30,"slots":[%s]}]}
+                """.formatted(item,slots))).andExpect(status().isCreated());
+        var section = catalog.listSectionsByTermAuthoritative(term).getFirst();
+        assertThat(section.schedules()).hasSize(21);
+        var nextWeek = new ScheduleSlotRequest((short)1,(short)1,(short)3,"01"+"0".repeat(18),"P0");
+        plans.schedule(term,List.of(new TermPlanController.Draft(List.of(item),"CAL-2",null,30,List.of(nextWeek))));
+        var firstWeek = new ScheduleSlotRequest((short)1,(short)3,(short)1,"1"+"0".repeat(19),"P0");
+        assertThatThrownBy(() -> plans.schedule(term,List.of(
+            new TermPlanController.Draft(List.of(item),"CAL-3",null,30,List.of(firstWeek)))))
+            .hasMessageContaining("CAL-1");
+    }
+
+    @Test
     void termPlanSchedulesAndPublishesOnlyForSelectedAudiences() throws Exception {
         var term = catalog.createTerm(new CreateAcademicTermRequest("HK-PLAN","Kỳ mới",
             LocalDate.of(2026,9,1), LocalDate.of(2027,1,1))).id();

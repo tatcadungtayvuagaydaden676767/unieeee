@@ -162,3 +162,9 @@ export function formatScheduleSlotsVi(slots: readonly ScheduleSlotLike[] | null 
   }
   return slots.map(formatSlotVi).join('; ');
 }
+
+export function weekRanges(mask: string) {
+  return Array.from(mask.matchAll(/1+/g), ({ index, 0: weeks }) =>
+    weeks.length === 1 ? String(index + 1) : `${index + 1}–${index + weeks.length}`,
+  ).join(', ');
+}

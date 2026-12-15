@@ -13,11 +13,7 @@ export function lecturerName(person: { visiting?: boolean; fullName: string; aca
   return [person.visiting && 'GVM', person.academicTitle?.trim(), person.fullName.trim()].filter(Boolean).join(' ');
 }
 
-export function weekRanges(mask: string) {
-  return Array.from(mask.matchAll(/1+/g), ({ index, 0: weeks }) =>
-    weeks.length === 1 ? String(index + 1) : `${index + 1}–${index + weeks.length}`,
-  ).join(', ');
-}
+export { weekRanges } from '@/shared/lib/scheduleBitmask';
 
 export function timetableConstraints(
   sections: CourseSectionSummaryResponse[],

@@ -238,7 +238,10 @@ describe('AdminOperationsPage', () => {
       } else if (url === base + '/drafts') {
         expect(body.drafts[0]).toMatchObject({
           itemIds: ['item-1'], code: '2026-2-GT-01', capacity: 50, lecturerId: null,
-          slots: [{ roomCode: 'A101', startPeriod: 1, dayOfWeek: 1, periodCount: 3 }],
+          slots: [
+            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 1, periodCount: 3, weeksMask: '0' + '1'.repeat(14) + '00000' },
+            { roomCode: 'A101', startPeriod: 1, dayOfWeek: 3, periodCount: 3, weeksMask: '01' + '0'.repeat(18) },
+          ],
         });
         scheduled = true;
         return jsonResponse([101], 201);
@@ -257,6 +260,9 @@ describe('AdminOperationsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Xếp lịch đã chọn' }));
     await user.type(screen.getByLabelText('Phòng có thể sử dụng'), 'A101, B301');
     await user.click(screen.getByRole('button', { name: 'Gợi ý xếp lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: /Xếp lịch theo ngày/ }));
+    fireEvent.click(screen.getByRole('button', { name: '20/01/2027' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm buổi học' }));
     await user.click(screen.getByRole('button', { name: 'Lưu 1 lớp nháp' }));
     await user.click(await screen.findByRole('button', { name: 'Chọn hết lớp nháp' }));
     expect(screen.queryByRole('button', { name: 'Chốt danh sách lớp' })).not.toBeInTheDocument();
@@ -859,7 +865,8 @@ describe('AdminOperationsPage', () => {
     await user.type(within(createForm).getByLabelText('Phòng học khung giờ 1'), 'H1-301');
     expect(within(createForm).getByText('Phòng đã dành cho lớp CS201-01')).toBeInTheDocument();
     await user.click(within(createForm).getByRole('button', { name: 'Thứ 2 · tiết 4–6' }));
-    expect(within(createForm).getByLabelText('Tiết bắt đầu khung giờ 1')).toHaveValue(4);
+    expect(within(createForm).getByLabelText('Tiết bắt đầu khung giờ 1')).toHaveValue('4');
+    expect(within(createForm).getByLabelText('Tiết kết thúc khung giờ 1')).toHaveValue('6');
     await user.click(within(createForm).getByRole('button', { name: 'Lưu lớp học phần' }));
 
     await waitFor(() => {

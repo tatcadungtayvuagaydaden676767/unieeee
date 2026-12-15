@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import type { CourseSectionSummaryResponse as Section } from '@/shared/lib/types';
+import type { AcademicTermResponse, CourseSectionSummaryResponse as Section } from '@/shared/lib/types';
 import { slotsConflict } from '@/shared/lib/scheduleBitmask';
 import { WeeklyTimetableGrid } from '@/shared/ui/WeeklyTimetableGrid';
 import '@/features/teaching/teaching.css';
 
 interface Props {
   sections: Section[];
+  term?: AcademicTermResponse | null;
   enrolledIds: number[];
 }
 
-export function TrialSchedule({ sections, enrolledIds }: Props) {
+export function TrialSchedule({ sections, enrolledIds, term }: Props) {
   const [ids, setIds] = useState<number[]>([]);
   const [search, setSearch] = useState('');
   const fixed = sections.filter(s => enrolledIds.includes(s.id));
@@ -44,7 +45,7 @@ export function TrialSchedule({ sections, enrolledIds }: Props) {
           {s.sectionCode} ×
         </button>)}
       </div>
-      <WeeklyTimetableGrid entries={entries} title="Lịch học dự kiến" emptyMessage="Chọn một lớp để bắt đầu xếp lịch." />
+      <WeeklyTimetableGrid term={term} entries={entries} title="Lịch học dự kiến" emptyMessage="Chọn một lớp để bắt đầu xếp lịch." />
     </div>
   </details>;
 }

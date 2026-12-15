@@ -1,0 +1,45 @@
+.schedule-calendar {
+  border: 1px solid #ebd3c5;
+  background: #fffaf6;
+  color: #48231d;
+  border-radius: .6rem;
+  font-size: .86rem;
+  min-width: 0;
+  container-type: inline-size;
+}
+.sc-toggle, .sc-bar, .sc-row { display: flex; align-items: center; gap: .5rem; }
+.sc-toggle {
+  cursor: pointer; border: none; background: none; color: #9a3016; width: 100%; flex-wrap: wrap;
+  font-weight: 650; padding: .8rem; font-size: .95rem;
+}
+.sc-toggle span { margin-left: auto; font-size: .84rem; }
+.schedule-calendar > .teaching-warning { padding: 0 .8rem .5rem; }
+.sc-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1rem; padding: .8rem; border-top: 1px solid #ebd3c5; }
+.sc-controls, .sc-month { display: grid; align-content: start; gap: .7rem; min-width: 0; }
+.sc-body p { margin: 0; font-size: .81rem; line-height: 1.45; color: #755446; }
+.sc-bar { justify-content: space-between; flex-wrap: wrap; overflow-wrap: anywhere; }
+.sc-bar .select { width: auto; flex: 1; text-align: center; }
+.sc-body label { display: grid; gap: .3rem; min-width: 0; font-weight: 600; }
+.sc-body label.sc-check { display: flex; align-items: center; font-weight: 450; }
+.sc-row > * { flex: 1; }
+.sc-body .select, .sc-body .input { min-width: 0; max-width: 100%; font-size: .86rem; }
+.sc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .22rem; }
+.sc-grid strong { text-align: center; padding: .25rem 0; color: #765343; font-size: .8rem; }
+.sc-grid button, .sc-row button {
+  background: white; border: 1px solid #e8d7cb; border-radius: .35rem;
+  color: #472f26; padding: .38rem 0; cursor: pointer; font-size: .85rem; font-weight: 600;
+}
+.sc-month .sc-grid button { min-height: 3rem; display: grid; align-content: start; gap: .12rem; }
+.sc-grid button span { font-size: .71rem; white-space: nowrap; }
+.sc-grid button:disabled { opacity: .38; background: transparent; cursor: default; }
+.sc-grid button[data-preview=true] { border-color: #df8b50; border-style: dashed; }
+.sc-grid button[data-booked=true] { background: #ffe2cc; color: #8a2414; border-style: solid; }
+.sc-grid button[aria-pressed=true], .sc-row button[aria-pressed=true] { color: white; background: #a92b18; border-color: #a92b18; }
+.sc-grid button:enabled:hover, .sc-row button:hover { outline: 2px solid #e98642; }
+@container (max-width: 690px) {
+  .sc-body { grid-template-columns: 1fr; }
+}
+@container (max-width: 345px) {
+  .sc-row:has(input[type=date]) { display: grid; }
+  .sc-body { padding: .5rem; }
+}

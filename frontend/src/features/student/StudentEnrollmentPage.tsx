@@ -1199,7 +1199,7 @@ export default function StudentEnrollmentPage() {
         )}
       </section>
 
-      <TrialSchedule key={selectedTermId} enrolledIds={activeEnrolledSectionIds} sections={visibleSections} />
+      <TrialSchedule term={selectedTerm} key={selectedTermId} enrolledIds={activeEnrolledSectionIds} sections={visibleSections} />
 
       {/* Section Inspector Drawer / Panel */}
       <div ref={inspector} className="section-anchor" />

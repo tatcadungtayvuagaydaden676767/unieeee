@@ -275,7 +275,7 @@ export default function StudentTimetablePage() {
             Đang tải ma trận thời khóa biểu...
           </p>
         ) : (
-          <WeeklyTimetableGrid
+          <WeeklyTimetableGrid term={selectedTerm}
             entries={timetableEntries}
             selectedWeek={selectedWeek}
             onWeekChange={setSelectedWeek}

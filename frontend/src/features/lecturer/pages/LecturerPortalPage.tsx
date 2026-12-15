@@ -563,7 +563,7 @@ export default function LecturerPortalPage() {
                 </div>
               ) : null}
 
-              <WeeklyTimetableGrid
+              <WeeklyTimetableGrid term={selectedTerm}
                 entries={timetableEntries}
                 selectedWeek={selectedWeek}
                 onWeekChange={setSelectedWeek}

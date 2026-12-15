@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { CourseSectionSummaryResponse as Section } from '@/shared/lib/types';
+import type { AcademicTermResponse, CourseSectionSummaryResponse as Section } from '@/shared/lib/types';
 import { WeeklyTimetableGrid } from '@/shared/ui/WeeklyTimetableGrid';
 
-export function TermSchedule({ sections }: { sections: Section[] }) {
+export function TermSchedule({ sections, term }: { term: AcademicTermResponse; sections: Section[] }) {
   const active = sections.filter(s => s.status !== 'CANCELLED');
   const rooms = Array.from(new Set(active.flatMap(s =>
     s.schedules?.map(slot => slot.roomCode.trim().toUpperCase()) ?? []))).sort();
@@ -28,6 +28,6 @@ export function TermSchedule({ sections }: { sections: Section[] }) {
         </optgroup>
       </select>
     </label>
-    <WeeklyTimetableGrid title="Lịch học trong học kỳ" entries={entries} emptyMessage="Chưa có lịch học." />
+    <WeeklyTimetableGrid term={term} title="Lịch học trong học kỳ" entries={entries} emptyMessage="Chưa có lịch học." />
   </div>;
 }

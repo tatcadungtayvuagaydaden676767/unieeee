@@ -148,11 +148,11 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
       <h3>2. Xếp lịch cho các môn trong kỳ</h3>
       {!planned.length ? <p className="page-subtitle">Chưa có môn nào trong kế hoạch. Các lớp đã lập riêng vẫn nằm trong mục Lớp học phần &amp; Lịch học.</p> :
       rows.length ? <>
-        <DraftEditor initial={rows} items={plan.items} sections={sections} lecturers={lecturers} busy={busy}
+        <DraftEditor term={term} initial={rows} items={plan.items} sections={sections} lecturers={lecturers} busy={busy}
           cancel={() => { setRows([]); setError(null); }}
           save={batch => void change('/drafts', { drafts: batch.map(r => ({
             itemIds: r.items.map(i => i.id), code: r.code.trim(), capacity: r.capacity,
-            lecturerId: r.lecturerId || null, slots: [r.slot],
+            lecturerId: r.lecturerId || null, slots: r.slots,
           })) }, 'Đã lưu ' + batch.length + ' lớp nháp. Kiểm tra lịch trước khi mở lớp.')} />
         <ProblemAlert error={error} />
       </> : <>
@@ -183,7 +183,7 @@ export function PlanTab({ api, term, lecturers, refresh }: Props) {
           <select className="select" aria-label="Khóa xem lịch" value={view} onChange={e => setCohort(e.target.value)}>
             {cohorts.map(c => <option key={c}>{c}</option>)}
           </select>
-          <WeeklyTimetableGrid title={'Các nhóm lớp của ' + view} entries={timetable.map(s => ({ ...s, id: String(s.id), slots: s.schedules ?? [] }))} />
+          <WeeklyTimetableGrid term={term} title={'Các nhóm lớp của ' + view} entries={timetable.map(s => ({ ...s, id: String(s.id), slots: s.schedules ?? [] }))} />
         </details>}
       </>}
     </section>

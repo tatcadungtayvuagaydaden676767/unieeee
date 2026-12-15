@@ -27,7 +27,8 @@ export interface Row {
   code: string;
   capacity: number;
   lecturerId: string;
-  slot: Slot;
+  slots: Slot[];
+  manual?: boolean;
 }
 
 export function grouped(items: PlanItem[]) {
@@ -54,13 +55,27 @@ export function createRows(termCode: string, items: PlanItem[], sections: Sectio
     used.add(code);
     return {
       items: group, code, lecturerId: '', capacity: 50,
-      slot: { dayOfWeek: 1, startPeriod: 1, periodCount: 3, weeksMask: '1'.repeat(15) + '00000', roomCode: '' },
+      slots: [{ dayOfWeek: 1, startPeriod: 1, periodCount: 3, weeksMask: '1'.repeat(15) + '00000', roomCode: '' }],
     };
   });
 }
 
 export function check(row: Row, others: Row[], sections: Section[], catalog: PlanItem[]) {
-  const { slot, items, lecturerId } = row;
+  if (!row.slots.length) return { error: 'Chưa có buổi học.' };
+  let warning = '';
+  for (let i = 0; i < row.slots.length; i++) {
+    const slot = row.slots[i];
+    if (!slot.weeksMask.includes('1')) return { error: 'Không có buổi nào trong kỳ.' };
+    if (slotsConflict([slot], row.slots.slice(0, i))) return { error: 'Các buổi của lớp bị trùng tiết.' };
+    const issue = checkSlot(slot, row, others, sections, catalog);
+    if (issue?.error) return issue;
+    if (issue?.warning) warning = issue.warning;
+  }
+  return warning ? { warning } : null;
+}
+
+function checkSlot(slot: Slot, row: Row, others: Row[], sections: Section[], catalog: PlanItem[]) {
+  const { items, lecturerId } = row;
   const room = slot.roomCode.trim().toUpperCase();
   if (!room || !row.code.trim()) return { error: 'Thiếu mã lớp hoặc phòng.' };
   if (slot.startPeriod + slot.periodCount > 17) return { error: 'Quá tiết 16.' };
@@ -79,8 +94,9 @@ export function check(row: Row, others: Row[], sections: Section[], catalog: Pla
     }
   }
   for (const other of others) {
-    if (!slotsConflict([slot], [other.slot])) continue;
-    if (room === other.slot.roomCode.trim().toUpperCase()) return { error: 'Trùng phòng với ' + other.code };
+    const overlaps = other.slots.filter(busy => slotsConflict([slot], [busy]));
+    if (!overlaps.length) continue;
+    if (overlaps.some(busy => room === busy.roomCode.trim().toUpperCase())) return { error: 'Trùng phòng với ' + other.code };
     if (lecturerId && lecturerId === other.lecturerId) return { error: 'Trùng giảng viên với ' + other.code };
     if (items.some(i => other.items.some(o => o.cohort === i.cohort))) warning = 'Cùng khóa với ' + other.code;
   }
@@ -88,22 +104,30 @@ export function check(row: Row, others: Row[], sections: Section[], catalog: Pla
 }
 
 // Greedy preview only. Keep duration, selected weeks, instructor and capacity unchanged.
-export function arrange(rows: Row[], rooms: string[], sections: Section[], catalog: PlanItem[]) {
+export function arrange(
+  rows: Row[], rooms: string[], sections: Section[], catalog: PlanItem[],
+  withinTerm: (slot: Slot) => Slot = slot => slot,
+) {
+  const busy = rows.filter(row => row.manual);
   const result: Row[] = [];
   for (const row of rows) {
+    if (row.manual) { result.push(row); continue; }
+    const [slot] = row.slots;
     let placed = false;
-    search: for (let startPeriod = 1; startPeriod + row.slot.periodCount <= 17; startPeriod++) {
+    search: for (let startPeriod = 1; startPeriod + slot.periodCount <= 17; startPeriod++) {
       for (let dayOfWeek = 1; dayOfWeek <= 6; dayOfWeek++) {
         for (const roomCode of rooms) {
-          const option = { ...row, slot: { ...row.slot, dayOfWeek, startPeriod, roomCode } };
-          if (check(option, result, sections, catalog)) continue;
+          const option = { ...row, slots: [{ ...slot, dayOfWeek, startPeriod, roomCode }] };
+          const scheduled = { ...option, slots: option.slots.map(withinTerm) };
+          if (check(scheduled, busy, sections, catalog)) continue;
+          busy.push(scheduled);
           result.push(option);
           placed = true;
           break search;
         }
       }
     }
-    if (!placed) result.push({ ...row, slot: { ...row.slot, roomCode: '' } });
+    if (!placed) result.push({ ...row, slots: [{ ...slot, roomCode: '' }] });
   }
   return result;
 }
