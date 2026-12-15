@@ -24,6 +24,7 @@ import vn.edu.unieee.account.internal.mapper.AccountMapper;
 import vn.edu.unieee.account.internal.repository.StudentRepository;
 import vn.edu.unieee.account.internal.service.keycloak.KeycloakUserProvisioningHelper;
 import vn.edu.unieee.catalog.CatalogFacade;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 import vn.edu.unieee.common.security.CurrentUser;
 import vn.edu.unieee.common.security.SecurityContextHelper;
 
@@ -31,6 +32,7 @@ import vn.edu.unieee.common.security.SecurityContextHelper;
 @RequiredArgsConstructor
 public class StudentAccountService {
 
+    private final KmaAdmissions admissions;
     private final StudentRepository studentRepository;
     private final KeycloakUserProvisioningHelper provisioningHelper;
     private final CatalogFacade catalogFacade;
@@ -57,6 +59,7 @@ public class StudentAccountService {
             throw new AccountNotFoundException("MAJOR_NOT_FOUND", "Major not found with code: " + majorCode);
         }
 
+        admissions.requireIntake(null, majorCode, facultyCode, request.admissionYear(), request.cohortCode());
         Student student = Student.create(
             code,
             request.fullName(),

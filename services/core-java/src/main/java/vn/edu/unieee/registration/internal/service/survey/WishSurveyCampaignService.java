@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CourseResponse;
 import vn.edu.unieee.catalog.dto.CourseSectionSummaryResponse;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 import vn.edu.unieee.registration.dto.CreateWishSurveyCampaignRequest;
 import vn.edu.unieee.registration.dto.WishSurveyCampaignResponse;
 import vn.edu.unieee.registration.dto.WishSurveyCourseDemandResponse;
@@ -25,8 +26,8 @@ import vn.edu.unieee.registration.internal.domain.survey.WishSurveyCampaign;
 import vn.edu.unieee.registration.internal.exception.RegistrationNotFoundException;
 import vn.edu.unieee.registration.internal.mapper.RegistrationMapper;
 import vn.edu.unieee.registration.internal.repository.WishSurveyCampaignRepository;
-import vn.edu.unieee.registration.internal.repository.WishSurveyEntryRepository;
 import vn.edu.unieee.registration.internal.repository.WishSurveyEntryRepository.CourseDemandProjection;
+import vn.edu.unieee.registration.internal.repository.WishSurveyEntryRepository;
 
 @Service
 @RequiredArgsConstructor
@@ -43,6 +44,7 @@ public class WishSurveyCampaignService {
         if (!catalogFacade.existsTerm(request.termId())) {
             throw new RegistrationNotFoundException("ACADEMIC_TERM_NOT_FOUND", "Academic term not found: " + request.termId());
         }
+        KmaAdmissions.validateScope(request.allowedCohorts(), null);
         WishSurveyCampaign campaign = WishSurveyCampaign.create(
             request.termId(),
             request.title(),
@@ -112,7 +114,7 @@ public class WishSurveyCampaignService {
         }
 
         List<UUID> courseIds = projections.stream().map(CourseDemandProjection::getCourseId).toList();
-        Map<UUID, CourseResponse> coursesById = catalogFacade.getCoursesByIds(courseIds).stream()
+        Map<UUID, CourseResponse> coursesById = catalogFacade.historicalCourses(courseIds).stream()
             .collect(Collectors.toMap(CourseResponse::id, Function.identity()));
         Map<UUID, List<CourseSectionSummaryResponse>> sectionsByCourse = catalogFacade.listSectionsByTerm(campaign.getTermId())
             .stream()

@@ -23,11 +23,14 @@ import vn.edu.unieee.catalog.internal.repository.CourseRepository;
 import vn.edu.unieee.catalog.internal.repository.CurriculumRepository;
 import vn.edu.unieee.catalog.internal.repository.FacultyRepository;
 import vn.edu.unieee.catalog.internal.repository.MajorRepository;
+import vn.edu.unieee.common.academic.AcademicConflict;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 
 @Service
 @RequiredArgsConstructor
 public class AcademicStructureService {
 
+    private final KmaAdmissions admissions;
     private final FacultyRepository facultyRepository;
     private final MajorRepository majorRepository;
     private final CurriculumRepository curriculumRepository;
@@ -36,15 +39,7 @@ public class AcademicStructureService {
 
     @Transactional
     public FacultyResponse createFaculty(CreateFacultyRequest request) {
-        String code = request.code().trim();
-        if (facultyRepository.existsByCode(code)) {
-            throw new CatalogConflictException(
-                "FACULTY_ALREADY_EXISTS",
-                "Faculty already exists with code: " + code
-            );
-        }
-        Faculty saved = facultyRepository.save(Faculty.create(code, request.name()));
-        return mapper.toFacultyResponse(saved);
+        throw new AcademicConflict("Học viện đã cố định bốn khoa CT, AT, DT và CB.");
     }
 
     @Transactional(readOnly = true)
@@ -73,6 +68,7 @@ public class AcademicStructureService {
                 "FACULTY_NOT_FOUND",
                 "Faculty not found: " + request.facultyId()
             ));
+        admissions.requireMajorFaculty(request.facultyId(), code);
         Major saved = majorRepository.save(Major.create(faculty, code, request.name(), request.totalRequiredCredits()));
         return mapper.toMajorResponse(saved);
     }
@@ -96,6 +92,7 @@ public class AcademicStructureService {
                 "MAJOR_NOT_FOUND",
                 "Major not found: " + request.majorId()
             ));
+        admissions.requireIntake(request.majorId(), null, null, request.admissionYear(), request.cohortCode());
         String cohortCode = request.cohortCode().trim();
         if (curriculumRepository.existsByMajorIdAndCohortCode(major.getId(), cohortCode)) {
             throw new CatalogConflictException(
@@ -132,5 +129,20 @@ public class AcademicStructureService {
                 "Curriculum not found for major " + majorId + " and cohort " + cohortCode
             ));
         return mapper.toCurriculumResponse(curriculum);
+    }
+
+    @Transactional
+    public CurriculumResponse reviseCourse(UUID curriculumId, UUID courseId, AddCurriculumCourseRequest revision) {
+        Curriculum curriculum = curriculumRepository.findWithDetailsById(curriculumId)
+            .orElseThrow(() -> new CatalogResourceNotFoundException("CURRICULUM_NOT_FOUND", "Không tìm thấy chương trình."));
+        var item = curriculum.getCourses().stream().filter(c -> c.getCourse().getId().equals(courseId))
+            .findFirst().orElseThrow(() -> new CatalogResourceNotFoundException(
+                "COURSE_NOT_FOUND", "Học phần không thuộc chương trình."));
+        if (revision == null) {
+            curriculum.removeCourse(courseId);
+        } else {
+            item.revise(revision.recommendedSemester(), revision.mandatory());
+        }
+        return mapper.toCurriculumResponse(curriculumRepository.saveAndFlush(curriculum));
     }
 }

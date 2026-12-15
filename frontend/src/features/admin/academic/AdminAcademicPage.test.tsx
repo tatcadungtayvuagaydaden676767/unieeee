@@ -74,15 +74,15 @@ const INITIAL_TERMS = [
 ];
 
 const INITIAL_FACULTIES = [
-  { id: 'fac-1', code: 'FIT', name: 'Khoa Công nghệ Thông tin', active: true },
-  { id: 'fac-2', code: 'FEE', name: 'Khoa Điện - Điện tử', active: true },
+  { id: 'fac-1', code: 'CT', name: 'Khoa Công nghệ Thông tin', active: true },
+  { id: 'fac-2', code: 'DT', name: 'Khoa Điện - Điện tử', active: true },
 ];
 
 const INITIAL_MAJORS = [
   {
     id: 'maj-1',
     facultyId: 'fac-1',
-    facultyCode: 'FIT',
+    facultyCode: 'CT',
     code: 'SE',
     name: 'Kỹ thuật Phần mềm',
     totalRequiredCredits: 130,
@@ -91,7 +91,7 @@ const INITIAL_MAJORS = [
   {
     id: 'maj-2',
     facultyId: 'fac-2',
-    facultyCode: 'FEE',
+    facultyCode: 'DT',
     code: 'EE',
     name: 'Kỹ thuật Điện',
     totalRequiredCredits: 135,
@@ -105,7 +105,7 @@ const INITIAL_COURSES = [
     code: 'CS101',
     name: 'Nhập môn Lập trình',
     credits: 3,
-    departmentCode: 'FIT',
+    departmentCode: 'CT',
     active: true,
   },
   {
@@ -113,7 +113,7 @@ const INITIAL_COURSES = [
     code: 'CS201',
     name: 'Cấu trúc dữ liệu & Giải thuật',
     credits: 4,
-    departmentCode: 'FIT',
+    departmentCode: 'CT',
     active: true,
   },
   {
@@ -121,7 +121,7 @@ const INITIAL_COURSES = [
     code: 'CS301',
     name: 'Hệ điều hành',
     credits: 3,
-    departmentCode: 'FIT',
+    departmentCode: 'CT',
     active: true,
   },
 ];
@@ -268,10 +268,7 @@ describe('AdminAcademicPage', () => {
       if (url === '/api/v1/courses' && method === 'GET') {
         return jsonResponse(INITIAL_COURSES);
       }
-      if (url === '/api/v1/academic/faculties' && method === 'POST') {
-        const body = JSON.parse(String(init?.body)) as { code: string; name: string };
-        return jsonResponse({ id: 'fac-3', ...body, active: true }, 201);
-      }
+      if (url === '/api/v1/sections?termId=term-1') return jsonResponse([]);
       if (url === '/api/v1/academic/majors' && method === 'POST') {
         const body = JSON.parse(String(init?.body)) as {
           facultyId: string;
@@ -283,7 +280,7 @@ describe('AdminAcademicPage', () => {
           {
             id: 'maj-3',
             ...body,
-            facultyCode: 'FIT',
+            facultyCode: 'CT',
             active: true,
           },
           201,
@@ -352,11 +349,9 @@ describe('AdminAcademicPage', () => {
 
     await screen.findByRole('heading', { name: 'Khoa đào tạo' });
 
-    // Create faculty
-    await user.type(screen.getByLabelText('Mã khoa'), 'FBA');
-    await user.type(screen.getByLabelText('Tên khoa'), 'Khoa Quản trị Kinh doanh');
-    await user.click(screen.getByRole('button', { name: 'Thêm khoa' }));
-    await screen.findByText('Khoa Quản trị Kinh doanh');
+    expect(screen.queryByRole('button', {name:'Thêm khoa'})).not.toBeInTheDocument();
+    expect(screen.getByText('CT11')).toBeInTheDocument();
+    expect(screen.getByText('DT10')).toBeInTheDocument();
 
     // Filter majors by faculty
     await user.selectOptions(screen.getByLabelText('Lọc ngành theo khoa'), 'fac-1');
@@ -401,10 +396,16 @@ describe('AdminAcademicPage', () => {
     expect(rowsAfterAdd[2]).toHaveTextContent('Tự chọn');
     expect(rowsAfterAdd[3]).toHaveTextContent('Học kỳ 3');
 
+    // Compare semester 1 with the actual term before preparing a class.
+    await user.selectOptions(screen.getByLabelText('Học kỳ thực tế'), 'term-1');
+    const launch = await screen.findByRole('link', {name:'Lập lớp'});
+    expect(launch).toHaveAttribute('href', expect.stringContaining('term=term-1&course='));
+
     // Create a new curriculum
     await user.click(screen.getByRole('button', { name: 'Tạo chương trình khung' }));
     await user.selectOptions(screen.getByLabelText('Ngành đào tạo (tạo mới)'), 'maj-1');
-    await user.type(screen.getByLabelText('Mã khóa đào tạo'), 'K2026');
+    expect(screen.getByLabelText('Năm nhập học')).toHaveValue(2026);
+    expect(screen.getAllByText('CT11')).toHaveLength(2);
     await user.type(screen.getByLabelText('Tên chương trình khung'), 'Khung đào tạo KTPM K2026');
     await user.click(screen.getByRole('button', { name: 'Lưu chương trình khung' }));
 
@@ -508,7 +509,7 @@ describe('AdminAcademicPage', () => {
     await user.type(screen.getByLabelText('Tên học phần'), 'Trí tuệ nhân tạo');
     await user.clear(screen.getByLabelText('Số tín chỉ (1–20)'));
     await user.type(screen.getByLabelText('Số tín chỉ (1–20)'), '3');
-    await user.type(screen.getByLabelText('Mã bộ môn / khoa'), 'FIT');
+    await user.selectOptions(screen.getByLabelText('Mã bộ môn / khoa'), 'CB');
     await user.click(screen.getByRole('button', { name: 'Lưu học phần' }));
     await screen.findByText('CS401');
 

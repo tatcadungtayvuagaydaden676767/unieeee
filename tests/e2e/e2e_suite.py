@@ -488,14 +488,8 @@ def main() -> int:
         )
         term_id = term["id"]
 
-        faculty_code = f"FE2E{suffix[-4:]}"
+        faculty_code = "CT"
         major_code = f"SE{suffix[-4:]}"
-        client.expect_ok(
-            "POST",
-            "/api/v1/academic/faculties",
-            token=admin_token,
-            json_body={"code": faculty_code, "name": f"Faculty E2E {suffix}"},
-        )
         faculties = client.expect_ok("GET", "/api/v1/academic/faculties", token=admin_token)[1]
         faculty_id = next(f["id"] for f in faculties if f["code"] == faculty_code)
 
@@ -516,8 +510,8 @@ def main() -> int:
             token=admin_token,
             json_body={
                 "majorId": major["id"],
-                "cohortCode": "K2023",
-                "name": f"SE K2023 {suffix}",
+                "cohortCode": "CT08", "admissionYear": 2023,
+                "name": f"SE CT08 {suffix}",
             },
         )
 
@@ -593,7 +587,7 @@ def main() -> int:
                     "studentCode": code,
                     "fullName": f"Student {tag.upper()} {suffix}",
                     "email": f"{code}@unieee.edu.vn",
-                    "cohortCode": cohort,
+                    "cohortCode": cohort, "admissionYear": 2015 + int(cohort[2:]),
                     "facultyCode": faculty_code,
                     "majorCode": major_code,
                     "initialTuitionDebt": debt,
@@ -605,11 +599,11 @@ def main() -> int:
             tok = acquire_password_token(client, code, student_pass)
             return stu, tok
 
-        sv1, sv1_tok = create_student("1", "K2023")
-        sv2, sv2_tok = create_student("2", "K2023")
-        sv_wave, sv_wave_tok = create_student("w", "K2025")
-        sv_debt, sv_debt_tok = create_student("d", "K2023", debt="5000000.00")
-        sv_nopre, sv_nopre_tok = create_student("p", "K2023")
+        sv1, sv1_tok = create_student("1", "CT08")
+        sv2, sv2_tok = create_student("2", "CT08")
+        sv_wave, sv_wave_tok = create_student("w", "CT10")
+        sv_debt, sv_debt_tok = create_student("d", "CT08", debt="5000000.00")
+        sv_nopre, sv_nopre_tok = create_student("p", "CT08")
 
         for stu in (sv1, sv2):
             client.expect_ok(
@@ -683,7 +677,7 @@ def main() -> int:
                 "termId": term_id,
                 "title": f"Pre-Reg Survey {suffix}",
                 "description": "E2E demand survey",
-                "allowedCohorts": ["K2023"],
+                "allowedCohorts": ["CT08"],
                 "openAt": utc_iso(-3600),
                 "closeAt": utc_iso(21600),
             },
@@ -770,8 +764,8 @@ def main() -> int:
             token=admin_token,
             json_body={
                 "termId": term_id,
-                "name": f"Wave 1 K2023 {suffix}",
-                "allowedCohorts": ["K2023"],
+                "name": f"Wave 1 CT08 {suffix}",
+                "allowedCohorts": ["CT08"],
                 "allowedFaculties": [],
                 "allowedActions": ["REGISTER", "DROP", "RETAKE", "IMPROVE"],
                 "startAt": utc_iso(-3600),

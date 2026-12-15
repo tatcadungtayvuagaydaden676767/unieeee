@@ -1,8 +1,11 @@
+import { TermPlan } from './TermPlan';
+import { IntakeYear } from '../../IntakeFields';
+import { admits, cohortFor } from '../../intakes';
+import { CurriculumActions } from './CurriculumActions';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   addCurriculumCourse,
   createCurriculum,
-  createFaculty,
   createMajor,
   fetchCurriculum,
   type CurriculumResponse,
@@ -11,37 +14,36 @@ import {
 } from '@/features/admin/academic/academicApi';
 import { getAcademicProblemTitle } from '@/features/admin/academic/academicHelpers';
 import type { ApiClient } from '@/shared/api/useApiClient';
-import type { CourseResponse } from '@/shared/lib/types';
+import type { AcademicTermResponse, CourseResponse } from '@/shared/lib/types';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 
 interface StructureTabProps {
   api: ApiClient;
+  terms: readonly AcademicTermResponse[];
   faculties: readonly FacultyResponse[];
   majors: readonly MajorResponse[];
   courses: readonly CourseResponse[];
   facultyById: ReadonlyMap<string, FacultyResponse>;
   majorById: ReadonlyMap<string, MajorResponse>;
-  onFacultyCreated: (created: FacultyResponse) => void;
   onMajorCreated: (created: MajorResponse) => void;
 }
 
 export function StructureTab({
   api,
   faculties,
+  terms,
   majors,
   courses,
   facultyById,
   majorById,
-  onFacultyCreated,
   onMajorCreated,
 }: StructureTabProps) {
-  // Faculty form state
-  const [facultyCode, setFacultyCode] = useState('');
-  const [facultyName, setFacultyName] = useState('');
-  const [facultyValidationError, setFacultyValidationError] = useState<string | null>(null);
-  const [submittingFaculty, setSubmittingFaculty] = useState(false);
-  const [facultyError, setFacultyError] = useState<unknown>(null);
+  const admissionFaculties = faculties.filter((f) => f.active && admits(f.code));
+  const admissionMajors = majors.filter(
+    (m) => m.active && admits(m.facultyCode) && m.code.toUpperCase() !== 'CB',
+  );
+  const [referenceYear, setReferenceYear] = useState('2026');
 
   // Major filter & form state
   const [majorFacultyFilter, setMajorFacultyFilter] = useState<string>('ALL');
@@ -63,7 +65,7 @@ export function StructureTab({
 
   const [showCreateCurriculumForm, setShowCreateCurriculumForm] = useState(false);
   const [createCurrMajorId, setCreateCurrMajorId] = useState<string>('');
-  const [createCurrCohortCode, setCreateCurrCohortCode] = useState('');
+  const [admissionYear, setAdmissionYear] = useState('2026');
   const [createCurrName, setCreateCurrName] = useState('');
   const [createCurrValidation, setCreateCurrValidation] = useState<string | null>(null);
   const [submittingCreateCurr, setSubmittingCreateCurr] = useState(false);
@@ -74,9 +76,12 @@ export function StructureTab({
   const [addCourseValidation, setAddCourseValidation] = useState<string | null>(null);
   const [submittingAddCourse, setSubmittingAddCourse] = useState(false);
 
-  const effectiveMajorFacultyId = majorFacultyId || faculties[0]?.id || '';
+  const effectiveMajorFacultyId = majorFacultyId || admissionFaculties[0]?.id || '';
   const effectiveLookupMajorId = lookupMajorId || majors[0]?.id || '';
-  const effectiveCreateCurrMajorId = createCurrMajorId || majors[0]?.id || '';
+  const effectiveCreateCurrMajorId = createCurrMajorId || admissionMajors[0]?.id || '';
+  const createFacultyCode =
+    admissionMajors.find((m) => m.id === effectiveCreateCurrMajorId)?.facultyCode ?? '';
+  const createCurrCohortCode = cohortFor(createFacultyCode, Number(admissionYear));
   const effectiveAddCourseId = addCourseId || courses[0]?.id || '';
 
   const filteredMajors = useMemo(() => {
@@ -108,34 +113,6 @@ export function StructureTab({
     }
     return sum;
   }, [curriculum]);
-
-  async function handleCreateFaculty(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFacultyValidationError(null);
-    setFacultyError(null);
-
-    const trimmedCode = facultyCode.trim();
-    const trimmedName = facultyName.trim();
-    if (!trimmedCode || !trimmedName) {
-      setFacultyValidationError('Vui lòng nhập đầy đủ mã khoa và tên khoa.');
-      return;
-    }
-
-    setSubmittingFaculty(true);
-    try {
-      const created = await createFaculty(api, {
-        code: trimmedCode,
-        name: trimmedName,
-      });
-      onFacultyCreated(created);
-      setFacultyCode('');
-      setFacultyName('');
-    } catch (error) {
-      setFacultyError(error);
-    } finally {
-      setSubmittingFaculty(false);
-    }
-  }
 
   async function handleCreateMajor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -205,7 +182,9 @@ export function StructureTab({
     const trimmedCohort = createCurrCohortCode.trim();
     const trimmedName = createCurrName.trim();
     if (!effectiveCreateCurrMajorId || !trimmedCohort || !trimmedName) {
-      setCreateCurrValidation('Vui lòng chọn ngành đào tạo, nhập mã khóa và tên chương trình khung.');
+      setCreateCurrValidation(
+        'Vui lòng chọn ngành đào tạo, nhập mã khóa và tên chương trình khung.',
+      );
       return;
     }
 
@@ -214,12 +193,12 @@ export function StructureTab({
       const created = await createCurriculum(api, {
         majorId: effectiveCreateCurrMajorId,
         cohortCode: trimmedCohort,
+        admissionYear: Number(admissionYear),
         name: trimmedName,
       });
       setCurriculum(created);
       setLookupMajorId(created.majorId);
       setLookupCohortCode(created.cohortCode);
-      setCreateCurrCohortCode('');
       setCreateCurrName('');
       setShowCreateCurriculumForm(false);
     } catch (error) {
@@ -274,71 +253,25 @@ export function StructureTab({
           <div className="ledger-panel-header">
             <div>
               <h2 id="faculties-heading">Khoa đào tạo</h2>
-              <p className="page-subtitle">Quản lý danh sách các khoa trực thuộc.</p>
+              <p className="page-subtitle">Các khoa cố định của Học viện và dữ liệu cũ.</p>
             </div>
             <span className="badge badge-neutral tabular-nums">{faculties.length} khoa</span>
           </div>
 
-          {facultyError ? (
-            <div style={{ marginBottom: 'var(--space-3)' }}>
-              <ProblemAlert
-                error={facultyError}
-                title={getAcademicProblemTitle(facultyError)}
-                onDismiss={() => setFacultyError(null)}
-              />
-            </div>
-          ) : null}
-
-          <form
-            className="admin-academic-form-panel"
-            onSubmit={(e) => void handleCreateFaculty(e)}
-            noValidate
-          >
-            <h3>Thêm khoa mới</h3>
-            {facultyValidationError ? (
-              <div className="admin-academic-inline-error" role="alert">
-                {facultyValidationError}
-              </div>
-            ) : null}
-            <div className="admin-academic-form-grid">
-              <div className="field-group">
-                <label className="field-label" htmlFor="faculty-code-input">
-                  Mã khoa
-                </label>
-                <input
-                  id="faculty-code-input"
-                  type="text"
-                  className="input mono"
-                  maxLength={32}
-                  placeholder="VD: FIT"
-                  value={facultyCode}
-                  onChange={(e) => setFacultyCode(e.target.value)}
-                />
-              </div>
-
-              <div className="field-group">
-                <label className="field-label" htmlFor="faculty-name-input">
-                  Tên khoa
-                </label>
-                <input
-                  id="faculty-name-input"
-                  type="text"
-                  className="input"
-                  maxLength={150}
-                  placeholder="VD: Khoa Công nghệ Thông tin"
-                  value={facultyName}
-                  onChange={(e) => setFacultyName(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="admin-academic-form-actions">
-              <button type="submit" className="btn btn-primary" disabled={submittingFaculty}>
-                {submittingFaculty ? 'Đang lưu khoa...' : 'Thêm khoa'}
-              </button>
-            </div>
-          </form>
-
+          <label className="field-group">
+            <span className="field-label">Năm tuyển sinh tham chiếu</span>
+            <input
+              className="input"
+              type="number"
+              value={referenceYear}
+              min={2002}
+              max={2115}
+              onChange={(e) => setReferenceYear(e.target.value)}
+            />
+          </label>
+          <p className="page-subtitle">
+            CT, AT và DT tuyển sinh theo năm. Khoa Cơ bản phụ trách môn đại cương và giảng viên.
+          </p>
           {faculties.length === 0 ? (
             <div className="admin-academic-empty-state">
               <p style={{ margin: 0 }}>Chưa có khoa đào tạo nào trong hệ thống.</p>
@@ -349,6 +282,7 @@ export function StructureTab({
                 <thead>
                   <tr>
                     <th>Mã khoa</th>
+                    <th>Khóa</th>
                     <th>Tên khoa</th>
                     <th>Trạng thái</th>
                   </tr>
@@ -357,6 +291,13 @@ export function StructureTab({
                   {faculties.map((faculty) => (
                     <tr key={faculty.id}>
                       <td className="mono">{faculty.code}</td>
+                      <td>
+                        {faculty.code === 'CB'
+                          ? 'Chỉ giảng dạy'
+                          : admits(faculty.code)
+                            ? cohortFor(faculty.code, Number(referenceYear)) || '—'
+                            : 'Dữ liệu cũ'}
+                      </td>
                       <td>{faculty.name}</td>
                       <td>
                         <StatusBadge
@@ -413,12 +354,12 @@ export function StructureTab({
                   className="select"
                   value={effectiveMajorFacultyId}
                   onChange={(e) => setMajorFacultyId(e.target.value)}
-                  disabled={faculties.length === 0}
+                  disabled={admissionFaculties.length === 0}
                 >
-                  {faculties.length === 0 ? (
+                  {admissionFaculties.length === 0 ? (
                     <option value="">Chưa có khoa</option>
                   ) : (
-                    faculties.map((faculty) => (
+                    admissionFaculties.map((faculty) => (
                       <option key={faculty.id} value={faculty.id}>
                         {faculty.code} — {faculty.name}
                       </option>
@@ -476,7 +417,7 @@ export function StructureTab({
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={submittingMajor || faculties.length === 0}
+                disabled={submittingMajor || admissionFaculties.length === 0}
               >
                 {submittingMajor ? 'Đang lưu ngành...' : 'Thêm ngành'}
               </button>
@@ -561,6 +502,7 @@ export function StructureTab({
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              if (!showCreateCurriculumForm) setAdmissionYear(referenceYear);
               setShowCreateCurriculumForm((prev) => !prev);
               setCreateCurrValidation(null);
               setCurriculumError(null);
@@ -602,12 +544,12 @@ export function StructureTab({
                   className="select"
                   value={effectiveCreateCurrMajorId}
                   onChange={(e) => setCreateCurrMajorId(e.target.value)}
-                  disabled={majors.length === 0}
+                  disabled={admissionMajors.length === 0}
                 >
-                  {majors.length === 0 ? (
+                  {admissionMajors.length === 0 ? (
                     <option value="">Chưa có ngành</option>
                   ) : (
-                    majors.map((major) => (
+                    admissionMajors.map((major) => (
                       <option key={major.id} value={major.id}>
                         {major.code} — {major.name}
                       </option>
@@ -616,20 +558,11 @@ export function StructureTab({
                 </select>
               </div>
 
-              <div className="field-group">
-                <label className="field-label" htmlFor="create-curriculum-cohort">
-                  Mã khóa đào tạo
-                </label>
-                <input
-                  id="create-curriculum-cohort"
-                  type="text"
-                  className="input mono"
-                  maxLength={32}
-                  placeholder="VD: K2025"
-                  value={createCurrCohortCode}
-                  onChange={(e) => setCreateCurrCohortCode(e.target.value)}
-                />
-              </div>
+              <IntakeYear
+                faculty={createFacultyCode}
+                year={admissionYear}
+                onChange={setAdmissionYear}
+              />
 
               <div className="field-group">
                 <label className="field-label" htmlFor="create-curriculum-name">
@@ -640,7 +573,7 @@ export function StructureTab({
                   type="text"
                   className="input"
                   maxLength={150}
-                  placeholder="VD: Chương trình đào tạo Kỹ thuật Phần mềm K2025"
+                  placeholder="VD: Chương trình đào tạo An toàn thông tin AT25"
                   value={createCurrName}
                   onChange={(e) => setCreateCurrName(e.target.value)}
                 />
@@ -662,7 +595,9 @@ export function StructureTab({
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={submittingCreateCurr || majors.length === 0}
+                disabled={
+                  submittingCreateCurr || !createCurrCohortCode || admissionMajors.length === 0
+                }
               >
                 {submittingCreateCurr ? 'Đang tạo CTK...' : 'Lưu chương trình khung'}
               </button>
@@ -714,10 +649,26 @@ export function StructureTab({
                 type="text"
                 className="input mono"
                 maxLength={32}
-                placeholder="VD: K2024"
+                placeholder="VD: AT25"
                 value={lookupCohortCode}
                 onChange={(e) => setLookupCohortCode(e.target.value)}
               />
+              {admits(majorById.get(effectiveLookupMajorId)?.facultyCode ?? '') && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    setLookupCohortCode(
+                      cohortFor(
+                        majorById.get(effectiveLookupMajorId)?.facultyCode ?? '',
+                        Number(referenceYear),
+                      ),
+                    )
+                  }
+                >
+                  Dùng khóa nhập học năm {referenceYear}
+                </button>
+              )}
             </div>
 
             <div className="field-group">
@@ -743,7 +694,13 @@ export function StructureTab({
                   <span className="mono">{curriculum.cohortCode}</span>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 'var(--space-2)',
+                  alignItems: 'center',
+                }}
+              >
                 <span className="badge badge-accent tabular-nums">
                   {sortedCurriculumCourses.length} học phần ({curriculumTotalCredits} TC)
                 </span>
@@ -754,6 +711,21 @@ export function StructureTab({
               </div>
             </div>
 
+            <TermPlan
+              api={api}
+              key={curriculum.id}
+              terms={terms}
+              courses={sortedCurriculumCourses}
+            />
+            {activeCurriculumMajor && (
+              <p className="page-subtitle">
+                Yêu cầu ngành {activeCurriculumMajor.totalRequiredCredits} TC · Bắt buộc{' '}
+                {curriculum.courses.reduce((n, c) => n + (c.mandatory ? c.credits : 0), 0)} TC ·{' '}
+                {curriculumTotalCredits < activeCurriculumMajor.totalRequiredCredits
+                  ? `Còn thiếu ${activeCurriculumMajor.totalRequiredCredits - curriculumTotalCredits} TC trong danh mục.`
+                  : 'Đủ số tín chỉ trong danh mục, gồm cả tự chọn.'}
+              </p>
+            )}
             <form
               className="admin-academic-form-panel"
               onSubmit={(e) => void handleAddCourseToCurriculum(e)}
@@ -805,7 +777,10 @@ export function StructureTab({
                 </div>
 
                 <div className="field-group">
-                  <label className="admin-academic-checkbox-label" htmlFor="curriculum-mandatory-toggle">
+                  <label
+                    className="admin-academic-checkbox-label"
+                    htmlFor="curriculum-mandatory-toggle"
+                  >
                     <input
                       id="curriculum-mandatory-toggle"
                       type="checkbox"
@@ -831,7 +806,8 @@ export function StructureTab({
             {sortedCurriculumCourses.length === 0 ? (
               <div className="admin-academic-empty-state">
                 <p style={{ margin: 0 }}>
-                  Chương trình khung này chưa có học phần nào. Hãy thêm học phần bằng biểu mẫu phía trên.
+                  Chương trình khung này chưa có học phần nào. Hãy thêm học phần bằng biểu mẫu phía
+                  trên.
                 </p>
               </div>
             ) : (
@@ -844,6 +820,7 @@ export function StructureTab({
                       <th>Tên học phần</th>
                       <th>Số tín chỉ</th>
                       <th>Tính chất</th>
+                      <th>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -859,6 +836,14 @@ export function StructureTab({
                             tone={item.mandatory ? 'accent' : 'neutral'}
                           />
                         </td>
+                        <td>
+                          <CurriculumActions
+                            api={api}
+                            curriculumId={curriculum.id}
+                            item={item}
+                            onSaved={setCurriculum}
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -869,7 +854,8 @@ export function StructureTab({
         ) : (
           <div className="admin-academic-empty-state">
             <p style={{ margin: 0 }}>
-              Chọn ngành và nhập mã khóa để tra cứu chương trình khung hiện có, hoặc tạo mới ở nút góc phải.
+              Chọn ngành và nhập mã khóa để tra cứu chương trình khung hiện có, hoặc tạo mới ở nút
+              góc phải.
             </p>
           </div>
         )}

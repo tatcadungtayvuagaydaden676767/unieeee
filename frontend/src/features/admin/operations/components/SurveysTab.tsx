@@ -1,3 +1,4 @@
+import { ScopeChoices } from '../../IntakeFields';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ApiClient } from '@/shared/api/useApiClient';
 import { formatDateTimeVi, translateSurveyStatus } from '@/shared/lib/formatters';
@@ -14,11 +15,7 @@ import {
   type WishSurveyCampaignResponse,
   type WishSurveyDemandReportResponse,
 } from '../operationsApi';
-import {
-  getSurveyStatusTone,
-  parseCohortsCsv,
-  toIsoTimestamp,
-} from '../operationsHelpers';
+import { getSurveyStatusTone, parseCohortsCsv, toIsoTimestamp } from '../operationsHelpers';
 
 interface SurveysTabProps {
   api: ApiClient;
@@ -87,7 +84,7 @@ export function SurveysTab({
       return;
     }
 
-    const cohorts = parseCohortsCsv(formCohortsCsv);
+    const cohorts = parseCohortsCsv(formCohortsCsv.toUpperCase());
     setCreating(true);
     try {
       const created = await createAdminSurvey(api, {
@@ -258,16 +255,19 @@ export function SurveysTab({
               />
             </label>
 
-            <label className="field-group">
-              <span className="field-label">Khóa được tham gia (phân cách bằng dấu phẩy)</span>
-              <input
-                type="text"
-                className="input mono"
-                value={formCohortsCsv}
-                onChange={(event) => setFormCohortsCsv(event.target.value)}
-                placeholder="K2023, K2024 (để trống = tất cả)"
-              />
-            </label>
+            <div>
+              <label className="field-group">
+                <span className="field-label">Khóa được tham gia (phân cách bằng dấu phẩy)</span>
+                <input
+                  type="text"
+                  className="input mono"
+                  value={formCohortsCsv}
+                  onChange={(event) => setFormCohortsCsv(event.target.value)}
+                  placeholder="AT25, CT11, DT10 (để trống = tất cả)"
+                />
+              </label>
+              <ScopeChoices value={formCohortsCsv} onChange={setFormCohortsCsv} />
+            </div>
 
             <label className="field-group">
               <span className="field-label">Thời điểm mở khảo sát</span>
@@ -311,11 +311,7 @@ export function SurveysTab({
           ) : null}
 
           <div className="admin-ops-form-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setShowCreateForm(false)}
-            >
+            <button type="button" className="btn" onClick={() => setShowCreateForm(false)}>
               Hủy bỏ
             </button>
             <button type="submit" className="btn btn-primary" disabled={creating}>
@@ -353,7 +349,13 @@ export function SurveysTab({
                     className={isSelected ? 'admin-ops-row-selected' : undefined}
                   >
                     <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.15rem',
+                        }}
+                      >
                         <span style={{ fontWeight: 600 }}>{campaign.title}</span>
                         {campaign.description ? (
                           <span className="text-muted" style={{ fontSize: '0.82rem' }}>
@@ -454,9 +456,7 @@ export function SurveysTab({
             </div>
             <div className="admin-ops-metric-cell">
               <span className="admin-ops-metric-label">Tổng lượt nguyện vọng</span>
-              <span className="admin-ops-metric-value tabular-nums">
-                {report.totalWishEntries}
-              </span>
+              <span className="admin-ops-metric-value tabular-nums">{report.totalWishEntries}</span>
             </div>
             <div className="admin-ops-metric-cell">
               <span className="admin-ops-metric-label">Học phần thiếu chỉ tiêu</span>
@@ -497,10 +497,7 @@ export function SurveysTab({
                       <td className="tabular-nums">{course.totalPlannedCapacity}</td>
                       <td className="tabular-nums">
                         {course.capacityGap > 0 ? (
-                          <StatusBadge
-                            label={`Thiếu ${course.capacityGap} chỗ`}
-                            tone="danger"
-                          />
+                          <StatusBadge label={`Thiếu ${course.capacityGap} chỗ`} tone="danger" />
                         ) : (
                           <StatusBadge
                             label={

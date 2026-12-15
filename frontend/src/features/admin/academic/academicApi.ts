@@ -44,11 +44,6 @@ export interface FacultyResponse {
   active: boolean;
 }
 
-export interface CreateFacultyRequest {
-  code: string;
-  name: string;
-}
-
 export interface MajorResponse {
   id: string;
   facultyId: string;
@@ -87,6 +82,7 @@ export interface CurriculumResponse {
 }
 
 export interface CreateCurriculumRequest {
+  admissionYear: number;
   majorId: string;
   cohortCode: string;
   name: string;
@@ -150,16 +146,6 @@ export async function transitionAcademicTermStatus(
 
 export async function fetchFaculties(api: ApiClient): Promise<FacultyResponse[]> {
   return api.request<FacultyResponse[]>('/api/v1/academic/faculties');
-}
-
-export async function createFaculty(
-  api: ApiClient,
-  payload: CreateFacultyRequest,
-): Promise<FacultyResponse> {
-  return api.request<FacultyResponse>('/api/v1/academic/faculties', {
-    method: 'POST',
-    body: payload,
-  });
 }
 
 export async function fetchMajors(api: ApiClient): Promise<MajorResponse[]> {

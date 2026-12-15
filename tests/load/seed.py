@@ -156,7 +156,7 @@ def main() -> int:
 
     suffix = f"{int(time.time()) % 1000000:06d}"
     term_code = f"BENCH-{args.profile.upper()}-{suffix}"
-    faculty_code = f"FB{suffix[-4:]}"
+    faculty_code = "CT"
     major_code = f"MB{suffix[-4:]}"
     student_pass = "StudentBench@123"
 
@@ -187,12 +187,6 @@ def main() -> int:
     )
     term_id = term["id"]
 
-    http_json(
-        "POST",
-        f"{base_url}/api/v1/academic/faculties",
-        token=admin_token,
-        json_body={"code": faculty_code, "name": f"Faculty Bench {suffix}"},
-    )
     _, faculties = http_json("GET", f"{base_url}/api/v1/academic/faculties", token=admin_token)
     faculty_id = next(f["id"] for f in faculties if f["code"] == faculty_code)
 
@@ -213,7 +207,7 @@ def main() -> int:
         token=admin_token,
         json_body={
             "majorId": major["id"],
-            "cohortCode": "K2024",
+            "cohortCode": "CT09", "admissionYear": 2024,
             "name": f"Curriculum Bench {suffix}",
         },
     )
@@ -291,7 +285,7 @@ def main() -> int:
                 "studentCode": code,
                 "fullName": f"Bench Student {idx}",
                 "email": f"{code}@unieee.edu.vn",
-                "cohortCode": "K2024",
+                "cohortCode": "CT09", "admissionYear": 2024,
                 "facultyCode": faculty_code,
                 "majorCode": major_code,
                 "initialTuitionDebt": "0.00",
@@ -365,7 +359,7 @@ def main() -> int:
         json_body={
             "termId": term_id,
             "name": f"Bench Wave {suffix}",
-            "allowedCohorts": ["K2024"],
+            "allowedCohorts": ["CT09"],
             "allowedFaculties": [],
             "allowedActions": ["REGISTER", "DROP", "RETAKE", "IMPROVE"],
             "startAt": utc_iso(-3600),

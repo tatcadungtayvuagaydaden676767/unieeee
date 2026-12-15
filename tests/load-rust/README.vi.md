@@ -12,7 +12,7 @@ Bộ benchmark **cô lập hoàn toàn** dành riêng cho **cụm dịch vụ Ru
 
 ## 1. Kiến trúc & Cơ chế Cô lập
 
-- **Không sửa API hay mã nguồn gốc:** Dùng nguyên trạng Dockerfile (`services/rust-enrollment/Dockerfile`), các file Flyway SQL (`V002`–`V005`) và cấu hình PgBouncer (`infra/pgbouncer/`) ở chế độ chỉ đọc (`:ro`).
+- **Không sửa API hay mã nguồn gốc:** Dùng nguyên trạng Dockerfile (`services/rust-enrollment/Dockerfile`), các file Flyway SQL (`V002`–`V006`) và cấu hình PgBouncer (`infra/pgbouncer/`) ở chế độ chỉ đọc (`:ro`).
 - **Không cần Keycloak hay Core-Java:** [seed_isolated.py](./seed_isolated.py) sinh cặp khóa RSA-2048 tạm thời trong `.work/`, phục vụ `.work/jwks.json` qua container `nginx:1.27-alpine` (~10 MB, `jwks-server`), tự ký JWT `RS256` kèm claim `student_id` + role `STUDENT` và nạp thẳng dữ liệu mẫu vào PostgreSQL.
 - **Không xung đột với stack chính:** Chạy bằng Compose project riêng (`unieee-rust-bench`), mạng bridge riêng (`bench_net`), mở cổng loopback nội bộ (`127.0.0.1:18081`) cho `oha` chạy trực tiếp trên máy host và tự động `down -v` dọn sạch sau khi hoàn tất.
 

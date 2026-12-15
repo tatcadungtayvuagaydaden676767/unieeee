@@ -240,4 +240,14 @@ public class CatalogFacadeImpl implements CatalogFacade {
     public void decrementEnrolledCount(Long sectionId) {
         sectionService.decrementEnrolledCount(sectionId);
     }
+
+    @Override
+    public CurriculumResponse reviseCourse(UUID curriculumId, UUID courseId, AddCurriculumCourseRequest revision) {
+        return structureService.reviseCourse(curriculumId, courseId, revision);
+    }
+
+    @Override
+    public List<CourseResponse> historicalCourses(Collection<UUID> ids) {
+        return courseCatalogService.historicalCourses(ids);
+    }
 }

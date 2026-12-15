@@ -94,10 +94,14 @@ Cơ chế Cross-Origin Resource Sharing được áp dụng trực tiếp tại 
 | `POST` / `GET` | `/api/v1/academic/terms` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET`) | Tạo hoặc liệt kê các học kỳ. |
 | `GET` | `/api/v1/academic/terms/{termId}` | `STUDENT`, `LECTURER`, `ACADEMIC_ADMIN` | Xem chi tiết học kỳ. |
 | `PATCH` | `/api/v1/academic/terms/{termId}/status` | `ACADEMIC_ADMIN` | Chuyển trạng thái học kỳ (`PLANNING` -> `SURVEY_OPEN` -> `SURVEY_CLOSED` -> `SECTION_FINALIZED` <-> `REGISTRATION_OPEN`/`REGISTRATION_CLOSED` -> `COMPLETED`). |
-| `POST` / `GET` | `/api/v1/academic/faculties` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET`) | Tạo hoặc xem danh sách Khoa. |
+| `POST` / `GET` | `/api/v1/academic/faculties` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET`) | Liệt kê các khoa. KMA cố định CT, AT, DT và CB. POST trả 409. |
 | `POST` / `GET` | `/api/v1/academic/majors` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET`) | Tạo hoặc xem danh sách Ngành. |
-| `POST` / `GET` | `/api/v1/academic/curricula` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET` với `?majorId=&cohortCode=`) | Tạo hoặc tra cứu chương trình khung theo ngành & khóa. |
+| `POST` / `GET` | `/api/v1/academic/curricula` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET` với `?majorId=&cohortCode=`) | Tạo hoặc tra cứu chương trình khung theo ngành & khóa. Chọn ngành thuộc CT, AT hoặc DT. POST yêu cầu thêm `admissionYear` khớp với `cohortCode`. |
 | `POST` | `/api/v1/academic/curricula/{curriculumId}/courses` | `ACADEMIC_ADMIN` | Gắn môn học (`courseId`) vào chương trình khung. |
+| `PATCH` | `/api/v1/academic/curricula/{curriculumId}/courses` | `ACADEMIC_ADMIN` | Sửa học kỳ gợi ý và tính chất bắt buộc bằng cùng cấu trúc với POST. |
+| `DELETE` | `/api/v1/academic/curricula/{curriculumId}/courses/{courseId}` | `ACADEMIC_ADMIN` | Gỡ môn khỏi chương trình khung. |
+| `GET` | `/api/v1/admin/records/{type}` | `ACADEMIC_ADMIN` | Danh sách quản trị theo loại. Dùng `trash=true` hoặc `trash=false`, `search` và `offset`. Trang 50 mục và tối đa một mục báo trang kế tiếp. |
+| `POST` | `/api/v1/admin/records/{type}` | `ACADEMIC_ADMIN` | Gửi `action` (ARCHIVE, RESTORE, PURGE) và `ids` (1–50 chuỗi). Kiểm tra `error` từng kết quả. Các loại gồm STUDENT, LECTURER, TERM, COURSE, SECTION, MAJOR, FACULTY, CURRICULUM. |
 | `POST` / `GET` | `/api/v1/courses` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET`) | Tạo hoặc liệt kê danh mục môn học. |
 | `GET` | `/api/v1/courses/{courseId}` | `STUDENT`, `LECTURER`, `ACADEMIC_ADMIN` | Xem chi tiết môn học. |
 | `POST` / `GET` | `/api/v1/courses/{courseId}/prerequisites` | `ACADEMIC_ADMIN` (`POST`), Mọi role (`GET`) | Thêm điều kiện (`PREREQUISITE`, `PRIOR_STUDY`, `COREQUISITE` kèm DFS chống vòng lặp) hoặc xem danh sách tiên quyết. |
@@ -113,7 +117,7 @@ Cơ chế Cross-Origin Resource Sharing được áp dụng trực tiếp tại 
 | :--- | :--- | :--- | :--- |
 | `POST` / `GET` | `/api/v1/admin/lecturers` | `ACADEMIC_ADMIN` | Cấp tài khoản giảng viên (đồng bộ Keycloak + role) hoặc xem danh sách. |
 | `GET` / `PATCH` | `/api/v1/admin/lecturers/{lecturerId}`, `.../status` | `ACADEMIC_ADMIN` | Xem hồ sơ hoặc cập nhật trạng thái giảng viên (đồng bộ khóa/mở Keycloak). |
-| `POST` / `GET` | `/api/v1/admin/students` | `ACADEMIC_ADMIN` | Cấp tài khoản sinh viên (đồng bộ Keycloak + claim `student_id`) hoặc xem danh sách. |
+| `POST` / `GET` | `/api/v1/admin/students` | `ACADEMIC_ADMIN` | Cấp tài khoản sinh viên (đồng bộ Keycloak + claim `student_id`) hoặc xem danh sách. Chọn ngành thuộc CT, AT hoặc DT. POST yêu cầu thêm `admissionYear` khớp với `cohortCode`. |
 | `GET` | `/api/v1/admin/students/{studentId}` | `ACADEMIC_ADMIN` | Xem hồ sơ sinh viên (bao gồm tình trạng tài chính & học lực). |
 | `PATCH` | `/api/v1/admin/students/{studentId}/financial` | `ACADEMIC_ADMIN` | Cập nhật `tuitionDebt`, `tuitionExempt` và `enrollmentBlocked` (tự phát Hot Delta khi `REGISTRATION_OPEN`). |
 | `PATCH` | `/api/v1/admin/students/{studentId}/status` | `ACADEMIC_ADMIN` | Cập nhật trạng thái học tập (đồng bộ khóa/mở Keycloak, tự phát Hot Delta khi `REGISTRATION_OPEN`). |

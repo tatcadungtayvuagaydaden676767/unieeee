@@ -16,6 +16,7 @@ import vn.edu.unieee.catalog.internal.exception.CatalogConflictException;
 import vn.edu.unieee.catalog.internal.exception.CatalogResourceNotFoundException;
 import vn.edu.unieee.catalog.internal.mapper.CatalogMapper;
 import vn.edu.unieee.catalog.internal.repository.CourseRepository;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 import vn.edu.unieee.common.cache.ReadCacheProperties;
 import vn.edu.unieee.common.cache.ReadThroughCache;
 import vn.edu.unieee.common.cache.RedisCacheKeys;
@@ -32,6 +33,7 @@ public class CourseCatalogService {
 
     @Transactional
     public CourseResponse createCourse(CreateCourseRequest request) {
+        KmaAdmissions.teachingUnit(request.departmentCode());
         String code = request.code().trim();
         if (courseRepository.existsByCode(code)) {
             throw new CatalogConflictException("COURSE_CODE_EXISTS", "Course already exists with code: " + code);
@@ -87,5 +89,11 @@ public class CourseCatalogService {
                 .map(mapper::toCourseResponse)
                 .toList()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseResponse> historicalCourses(Collection<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        return courseRepository.findIncludingArchived(ids).stream().map(mapper::toCourseResponse).toList();
     }
 }

@@ -35,7 +35,6 @@ import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CreateAcademicTermRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseSectionRequest;
-import vn.edu.unieee.catalog.dto.CreateFacultyRequest;
 import vn.edu.unieee.catalog.dto.CreateMajorRequest;
 import vn.edu.unieee.catalog.dto.ScheduleSlotRequest;
 import vn.edu.unieee.catalog.dto.TransitionAcademicTermStatusRequest;
@@ -67,9 +66,9 @@ class RegistrationModuleIntegrationTest {
         AssertablePublishedEvents events
     ) throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        String facultyCode = "FIT-" + suffix;
+        String facultyCode = "CT";
         String majorCode = "SE-" + suffix;
-        var faculty = catalogFacade.createFaculty(new CreateFacultyRequest(facultyCode, "Faculty of IT"));
+        var faculty = catalogFacade.listFaculties().stream().filter(f -> f.code().equals(facultyCode)).findFirst().orElseThrow();
         catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), majorCode, "Software Engineering", 132));
 
         var term = catalogFacade.createTerm(new CreateAcademicTermRequest(
@@ -80,18 +79,18 @@ class RegistrationModuleIntegrationTest {
         ));
         catalogFacade.transitionTermStatus(term.id(), new TransitionAcademicTermStatusRequest("SECTION_FINALIZED"));
 
-        var course1 = catalogFacade.createCourse(new CreateCourseRequest("SE1-" + suffix, "Design Patterns", 3, "SE"));
-        var course2 = catalogFacade.createCourse(new CreateCourseRequest("SE2-" + suffix, "Distributed Systems", 3, "SE"));
+        var course1 = catalogFacade.createCourse(new CreateCourseRequest("SE1-" + suffix, "Design Patterns", 3, "CT"));
+        var course2 = catalogFacade.createCourse(new CreateCourseRequest("SE2-" + suffix, "Distributed Systems", 3, "CT"));
 
         var lecturerOwner = accountFacade.createLecturer(new CreateLecturerRequest(
-            "GV1-" + suffix, "Dr Owner", "gv1-" + suffix + "@unieee.edu.vn", "SE", "PhD", "Password123!"
+            "GV1-" + suffix, "Dr Owner", "gv1-" + suffix + "@unieee.edu.vn", "CT", "PhD", "Password123!"
         ));
         var lecturerIntruder = accountFacade.createLecturer(new CreateLecturerRequest(
-            "GV2-" + suffix, "Dr Intruder", "gv2-" + suffix + "@unieee.edu.vn", "SE", "PhD", "Password123!"
+            "GV2-" + suffix, "Dr Intruder", "gv2-" + suffix + "@unieee.edu.vn", "CT", "PhD", "Password123!"
         ));
         var student = accountFacade.createStudent(new CreateStudentRequest(
             "SV-" + suffix, "Tran Student", "sv-" + suffix + "@unieee.edu.vn",
-            "K68", facultyCode, majorCode, BigDecimal.ZERO, false, "Password123!"
+            "CT11", facultyCode, majorCode, BigDecimal.ZERO, false, "Password123!", 2026
         ));
 
         String allWeeks = "1".repeat(20);

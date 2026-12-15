@@ -12,7 +12,7 @@ An **isolated full-stack benchmark suite** specifically targeting the **Rust Hot
 
 ## 1. Architecture & Isolation Design
 
-- **Zero API / Production Code Changes:** Uses the exact production Dockerfiles (`services/rust-enrollment/Dockerfile`), Flyway SQL migrations (`V002`–`V005`), and PgBouncer configuration (`infra/pgbouncer/`) read-only.
+- **Zero API / Production Code Changes:** Uses the exact production Dockerfiles (`services/rust-enrollment/Dockerfile`), Flyway SQL migrations (`V002`–`V006`), and PgBouncer configuration (`infra/pgbouncer/`) read-only.
 - **No Keycloak / No Core-Java:** [seed_isolated.py](./seed_isolated.py) generates an ephemeral RSA-2048 keypair in `.work/`, serves `.work/jwks.json` via an ~10 MB `nginx:1.27-alpine` container (`jwks-server`), mints signed RS256 student JWTs (`student_id` + `STUDENT` role), and bulk-seeds PostgreSQL directly.
 - **Zero Conflict with Main Stack:** Uses a separate Compose project (`unieee-rust-bench`), an isolated bridge network (`bench_net`), a loopback-only engine port (`127.0.0.1:18081` for host-native `oha`), and automatic `down -v` cleanup on exit.
 

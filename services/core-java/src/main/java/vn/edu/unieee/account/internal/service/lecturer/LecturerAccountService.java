@@ -22,6 +22,7 @@ import vn.edu.unieee.account.internal.repository.LecturerRepository;
 import vn.edu.unieee.account.internal.service.keycloak.KeycloakUserProvisioningHelper;
 import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CourseSectionDetailResponse;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 import vn.edu.unieee.common.security.CurrentUser;
 import vn.edu.unieee.common.security.SecurityContextHelper;
 
@@ -37,6 +38,7 @@ public class LecturerAccountService {
 
     @Transactional
     public LecturerProfileResponse createLecturer(CreateLecturerRequest request) {
+        KmaAdmissions.teachingUnit(request.departmentCode());
         String code = request.lecturerCode().trim();
         String email = request.email().trim();
         if (lecturerRepository.existsByLecturerCode(code)) {

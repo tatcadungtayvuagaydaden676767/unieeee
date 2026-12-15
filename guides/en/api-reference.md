@@ -94,10 +94,14 @@ Cross-Origin Resource Sharing is enforced natively at each public-facing applica
 | `POST` / `GET` | `/api/v1/academic/terms` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET`) | Create or list academic terms. |
 | `GET` | `/api/v1/academic/terms/{termId}` | `STUDENT`, `LECTURER`, `ACADEMIC_ADMIN` | Get term details. |
 | `PATCH` | `/api/v1/academic/terms/{termId}/status` | `ACADEMIC_ADMIN` | Transition term status (`PLANNING` -> `SURVEY_OPEN` -> `SURVEY_CLOSED` -> `SECTION_FINALIZED` <-> `REGISTRATION_OPEN`/`REGISTRATION_CLOSED` -> `COMPLETED`). |
-| `POST` / `GET` | `/api/v1/academic/faculties` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET`) | Create or list faculties. |
+| `POST` / `GET` | `/api/v1/academic/faculties` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET`) | List faculties. KMA fixes CT, AT, DT and CB. POST returns 409. |
 | `POST` / `GET` | `/api/v1/academic/majors` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET`) | Create or list majors under faculties. |
-| `POST` / `GET` | `/api/v1/academic/curricula` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET` with `?majorId=&cohortCode=`) | Create or fetch a curriculum by major & cohort. |
+| `POST` / `GET` | `/api/v1/academic/curricula` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET` with `?majorId=&cohortCode=`) | Create or fetch a curriculum by major & cohort. Select a major in CT, AT or DT. POST also requires `admissionYear` matching `cohortCode`. |
 | `POST` | `/api/v1/academic/curricula/{curriculumId}/courses` | `ACADEMIC_ADMIN` | Bind an existing course (`courseId`) to a curriculum. |
+| `PATCH` | `/api/v1/academic/curricula/{curriculumId}/courses` | `ACADEMIC_ADMIN` | Update the semester and mandatory flag using the POST payload. |
+| `DELETE` | `/api/v1/academic/curricula/{curriculumId}/courses/{courseId}` | `ACADEMIC_ADMIN` | Remove a course from a curriculum. |
+| `GET` | `/api/v1/admin/records/{type}` | `ACADEMIC_ADMIN` | List records with `trash=true` or `trash=false`, `search` and `offset`. Returns 50 rows plus at most one lookahead row. |
+| `POST` | `/api/v1/admin/records/{type}` | `ACADEMIC_ADMIN` | Send `action` (ARCHIVE, RESTORE, PURGE) and `ids` (1–50 strings). Check each result for `error`. Types include STUDENT, LECTURER, TERM, COURSE, SECTION, MAJOR, FACULTY, CURRICULUM. |
 | `POST` / `GET` | `/api/v1/courses` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET`) | Create or list courses. |
 | `GET` | `/api/v1/courses/{courseId}` | `STUDENT`, `LECTURER`, `ACADEMIC_ADMIN` | Get course details. |
 | `POST` / `GET` | `/api/v1/courses/{courseId}/prerequisites` | `ACADEMIC_ADMIN` (`POST`), All roles (`GET`) | Add (`PREREQUISITE`, `PRIOR_STUDY`, `COREQUISITE` with DFS cycle detection) or list prerequisites. |
@@ -113,7 +117,7 @@ Cross-Origin Resource Sharing is enforced natively at each public-facing applica
 | :--- | :--- | :--- | :--- |
 | `POST` / `GET` | `/api/v1/admin/lecturers` | `ACADEMIC_ADMIN` | Provision lecturer (syncs Keycloak user + role) or list lecturers. |
 | `GET` / `PATCH` | `/api/v1/admin/lecturers/{lecturerId}`, `.../status` | `ACADEMIC_ADMIN` | Get lecturer profile or update employment status (syncs Keycloak `enabled`). |
-| `POST` / `GET` | `/api/v1/admin/students` | `ACADEMIC_ADMIN` | Provision student (syncs Keycloak user + `student_id` claim) or list students. |
+| `POST` / `GET` | `/api/v1/admin/students` | `ACADEMIC_ADMIN` | Provision student (syncs Keycloak user + `student_id` claim) or list students. Select a major in CT, AT or DT. POST also requires `admissionYear` matching `cohortCode`. |
 | `GET` | `/api/v1/admin/students/{studentId}` | `ACADEMIC_ADMIN` | Get student profile including financial and academic standing. |
 | `PATCH` | `/api/v1/admin/students/{studentId}/financial` | `ACADEMIC_ADMIN` | Update `tuitionDebt`, `tuitionExempt`, and `enrollmentBlocked` (emits Hot Delta when `REGISTRATION_OPEN`). |
 | `PATCH` | `/api/v1/admin/students/{studentId}/status` | `ACADEMIC_ADMIN` | Update student academic status (syncs Keycloak `enabled`, emits Hot Delta when `REGISTRATION_OPEN`). |

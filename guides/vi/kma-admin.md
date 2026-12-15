@@ -1,0 +1,30 @@
+# Quản lý học vụ KMA
+
+Đăng nhập bằng tài khoản Phòng Đào tạo. Khi nâng cấp từ bản cũ, chạy bản mới của cả frontend và backend. Flyway V006 tạo các khoa còn thiếu và cập nhật tên, trạng thái hoạt động của bốn mã cố định. Các bản ghi cùng mã giữ nguyên ID. Các mã khoa cũ khác, mã sinh viên, khóa học và ngành cũ vẫn giữ nguyên để tra cứu. Hãy kiểm tra các ngành trước khi cấp tài khoản.
+
+## Khoa, khóa và chương trình
+
+| Khoa | Tuyển sinh 2025 | Tuyển sinh 2026 | Tuyển sinh 2027 |
+|---|---|---|---|
+| CT · Công nghệ thông tin | CT10 | CT11 | CT12 |
+| AT · An toàn thông tin | AT24 | AT25 | AT26 |
+| DT · Điện tử vi mạch | DT09 | DT10 | DT11 |
+| CB · Cơ bản | — | — | — |
+
+Mỗi năm nhập học tăng một số. Dùng hai chữ số từ 01 tới 99. Mã khóa độc lập với mã sinh viên. CB phụ trách môn học và giảng viên đại cương. Sinh viên AT, CT, DT có thể học các môn do CB phụ trách.
+
+1. Trong **Danh mục học vụ → Khoa / Ngành / CTK**, thêm ngành thuộc một trong ba khoa tuyển sinh, nhập số tín chỉ theo chương trình đã được phê duyệt. Hệ thống không tự đặt mã ngành hay số tín chỉ tốt nghiệp.
+2. Trong **Môn học & Tiên quyết**, tạo môn, chọn khoa phụ trách và khai báo điều kiện học. Ví dụ, chọn CB cho Giải tích và Tiếng Anh.
+3. Tạo chương trình khung theo ngành và năm nhập học. Thêm các môn bắt buộc hoặc tự chọn theo kỳ gợi ý từ 1 đến 16. **Sửa** đổi kỳ hoặc tính chất. **Gỡ môn** chỉ gỡ liên kết với chương trình đó. Tổng tín chỉ danh mục có tính cả môn tự chọn, không phải kết luận đủ điều kiện tốt nghiệp.
+4. Tạo học kỳ thực tế trong **Học kỳ**. Trong chương trình khung, chọn kỳ gợi ý và học kỳ thực tế ở **Đối chiếu lớp theo học kỳ** để xem môn còn thiếu lớp hoặc giảng viên. **Lập lớp** chuyển sang màn hình lớp, chọn sẵn học kỳ và gợi ý môn khi mở biểu mẫu. Kiểm tra mã lớp, lịch, phòng, giảng viên và sĩ số trước khi lưu và mở từng lớp.
+5. Trong **Tài khoản SV & GV**, chọn khoa và năm nhập học khi cấp tài khoản sinh viên. Danh sách ngành tự lọc theo khoa. Nếu chưa có ngành, hãy tạo ngành trước. Khi mở khảo sát hoặc tạo đợt đăng ký, có thể chọn nhanh nhiều khóa theo năm. Để trống danh sách nếu muốn áp dụng cho tất cả. Môn trong chương trình và lớp mở không tự kích hoạt cổng đăng ký. Xem [quy trình vận hành](./operations-and-hotpath.md) để chuẩn bị quy chế, đợt và cổng đăng ký.
+
+## Xóa và khôi phục
+
+Vào **Xóa & khôi phục** ở đường dẫn `/admin/records`. Chọn loại dữ liệu, tìm mã hoặc tên và chọn tối đa 50 mục trên trang. Xác nhận thao tác rồi xem kết quả từng mục. Một mục bị từ chối không hủy các mục đã hoàn tất.
+
+- **Xóa** đưa dữ liệu vào thùng rác, giữ mã và email. Tài khoản sinh viên hoặc giảng viên tương ứng bị vô hiệu hóa trên Keycloak. Khôi phục tôn trọng trạng thái khóa từ trước.
+- **Thùng rác → Khôi phục** đưa bản ghi trở lại. Khôi phục học kỳ, môn và giảng viên trước khi khôi phục lớp liên quan.
+- **Xóa vĩnh viễn** chỉ dùng trong thùng rác và không thể hoàn tác. Hệ thống kiểm tra cả liên kết trong thùng rác. Điểm, lịch sử đăng ký và nguyện vọng được bảo vệ. Nếu Keycloak gián đoạn sau khi xóa vĩnh viễn tài khoản, tác vụ nền thử lại mỗi 30 giây.
+- Bốn khoa cố định được bảo vệ. Có thể xóa khoa cũ khi hết liên kết. Chỉ đưa học kỳ đang lập kế hoạch hoặc đã kết thúc vào thùng rác. Hãy xử lý các lớp trước. Khi cổng đăng ký mở, dùng chức năng khóa tài khoản thay vì xóa sinh viên.
+- Danh mục công khai có bộ nhớ đệm, nên có thể mất vài chục giây để cập nhật. Sau khi thay đổi dữ liệu, hãy chuẩn bị lại dữ liệu đăng ký trước đợt mới.

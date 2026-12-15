@@ -1,5 +1,6 @@
 package vn.edu.unieee.catalog.dto;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -15,6 +16,9 @@ public record CreateCurriculumRequest(
 
     @NotBlank(message = "Curriculum name is required")
     @Size(max = 150, message = "Curriculum name must not exceed 150 characters")
-    String name
+    String name,
+
+    @Min(2002)
+    int admissionYear
 ) {
 }

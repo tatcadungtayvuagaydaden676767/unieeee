@@ -95,6 +95,7 @@ export interface StudentProfileResponse {
 }
 
 export interface CreateStudentRequest {
+  admissionYear: number;
   studentCode: string;
   fullName: string;
   email: string;

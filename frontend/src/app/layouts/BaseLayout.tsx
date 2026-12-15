@@ -41,6 +41,7 @@ const LECTURER_NAV: readonly NavItem[] = [
 const ADMIN_NAV: readonly NavItem[] = [
     { to: '/admin/academic', label: 'Danh mục học vụ', icon: <BookOpenIcon /> },
     { to: '/admin/operations', label: 'Lớp học, Tài khoản & Khảo sát', icon: <ClipboardListIcon /> },
+    { to: '/admin/records', label: 'Xóa & khôi phục', icon: <RefreshCwIcon /> },
     { to: '/admin/enrollment', label: 'Cổng đăng ký & Ghi danh', icon: <SettingsIcon /> },
 ];
 

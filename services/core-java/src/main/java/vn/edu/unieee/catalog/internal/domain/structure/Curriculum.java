@@ -16,12 +16,14 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 import vn.edu.unieee.catalog.internal.domain.course.Course;
 import vn.edu.unieee.catalog.internal.exception.CatalogConflictException;
 import vn.edu.unieee.common.domain.UuidBaseEntity;
 
 @Getter
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(schema = "catalog", name = "curricula")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Curriculum extends UuidBaseEntity {

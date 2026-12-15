@@ -113,7 +113,7 @@ public class WishSurveySubmissionService {
         Set<UUID> courseIds = entries.stream().map(WishSurveyEntry::getCourseId).collect(Collectors.toSet());
         Map<UUID, CourseResponse> coursesById = courseIds.isEmpty()
             ? Map.of()
-            : catalogFacade.getCoursesByIds(courseIds).stream()
+            : catalogFacade.historicalCourses(courseIds).stream()
                 .collect(Collectors.toMap(CourseResponse::id, Function.identity()));
         return buildStudentResponse(campaign, student, entries, coursesById);
     }

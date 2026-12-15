@@ -794,7 +794,7 @@ export function PoliciesTab({
               onChange={(e) =>
                 setFormState((prev) => ({ ...prev, extendedRulesText: e.target.value }))
               }
-              placeholder='{"exemptTuitionCohorts": ["K26"]}'
+              placeholder='{"exemptTuitionCohorts": ["CT11"]}'
             />
           </div>
 

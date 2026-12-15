@@ -59,4 +59,11 @@ public class CurriculumCourse extends UuidBaseEntity {
         }
         return new CurriculumCourse(curriculum, course, recommendedSemester, mandatory);
     }
+
+    public void revise(short semester, boolean required) {
+        if (semester < 1 || semester > 16) throw new CatalogConflictException(
+            "INVALID_RECOMMENDED_SEMESTER", "Học kỳ phải từ 1 đến 16.");
+        recommendedSemester = semester;
+        mandatory = required;
+    }
 }

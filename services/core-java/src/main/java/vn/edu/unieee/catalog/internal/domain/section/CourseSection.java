@@ -22,6 +22,7 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 import vn.edu.unieee.catalog.internal.domain.course.Course;
 import vn.edu.unieee.catalog.internal.exception.CapacityBelowEnrolledException;
 import vn.edu.unieee.catalog.internal.exception.InvalidSectionStateException;
@@ -30,6 +31,7 @@ import vn.edu.unieee.common.domain.BaseAuditableEntity;
 
 @Getter
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(schema = "catalog", name = "course_sections")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CourseSection extends BaseAuditableEntity {

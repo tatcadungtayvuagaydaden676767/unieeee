@@ -40,7 +40,6 @@ import vn.edu.unieee.catalog.dto.AddCoursePrerequisiteRequest;
 import vn.edu.unieee.catalog.dto.CreateAcademicTermRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseSectionRequest;
-import vn.edu.unieee.catalog.dto.CreateFacultyRequest;
 import vn.edu.unieee.catalog.dto.CreateMajorRequest;
 import vn.edu.unieee.catalog.dto.ScheduleSlotRequest;
 import vn.edu.unieee.catalog.dto.TransitionAcademicTermStatusRequest;
@@ -72,8 +71,8 @@ class RegistrationPhase5IntegrationTest {
     @Test
     void wishSurveyWindowsAndMultiUniversityPolicyEngineEndToEnd(AssertablePublishedEvents events) throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        String facultyCode = "FIT-" + suffix;
-        var faculty = catalogFacade.createFaculty(new CreateFacultyRequest(facultyCode, "Faculty of IT"));
+        String facultyCode = "CT";
+        var faculty = catalogFacade.listFaculties().stream().filter(f -> f.code().equals(facultyCode)).findFirst().orElseThrow();
         catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), "SE-" + suffix, "Software Engineering", 132));
 
         var term = catalogFacade.createTerm(new CreateAcademicTermRequest(
@@ -84,20 +83,20 @@ class RegistrationPhase5IntegrationTest {
         ));
         catalogFacade.transitionTermStatus(term.id(), new TransitionAcademicTermStatusRequest("SURVEY_OPEN"));
 
-        var prereqCourse = catalogFacade.createCourse(new CreateCourseRequest("PRQ-" + suffix, "Intro Programming", 3, "SE"));
-        var mainCourse = catalogFacade.createCourse(new CreateCourseRequest("DAT-" + suffix, "Data Structures", 4, "SE"));
+        var prereqCourse = catalogFacade.createCourse(new CreateCourseRequest("PRQ-" + suffix, "Intro Programming", 3, "CT"));
+        var mainCourse = catalogFacade.createCourse(new CreateCourseRequest("DAT-" + suffix, "Data Structures", 4, "CT"));
         catalogFacade.addPrerequisite(mainCourse.id(), new AddCoursePrerequisiteRequest(prereqCourse.id(), "PREREQUISITE", "D"));
 
         var lecturer = accountFacade.createLecturer(new CreateLecturerRequest(
-            "GV-" + suffix, "Dr Policy", "gv-" + suffix + "@unieee.edu.vn", "SE", "PhD", "Password123!"
+            "GV-" + suffix, "Dr Policy", "gv-" + suffix + "@unieee.edu.vn", "CT", "PhD", "Password123!"
         ));
-        var studentK68 = accountFacade.createStudent(new CreateStudentRequest(
-            "SV1-" + suffix, "Nguyen K68", "sv1-" + suffix + "@unieee.edu.vn",
-            "K68", facultyCode, "SE-" + suffix, new BigDecimal("200000"), false, "Password123!"
+        var studentCT11 = accountFacade.createStudent(new CreateStudentRequest(
+            "SV1-" + suffix, "Nguyen CT11", "sv1-" + suffix + "@unieee.edu.vn",
+            "CT11", facultyCode, "SE-" + suffix, new BigDecimal("200000"), false, "Password123!", 2026
         ));
-        var studentK69 = accountFacade.createStudent(new CreateStudentRequest(
-            "SV2-" + suffix, "Le K69", "sv2-" + suffix + "@unieee.edu.vn",
-            "K69", facultyCode, "SE-" + suffix, BigDecimal.ZERO, false, "Password123!"
+        var studentCT12 = accountFacade.createStudent(new CreateStudentRequest(
+            "SV2-" + suffix, "Le CT12", "sv2-" + suffix + "@unieee.edu.vn",
+            "CT12", facultyCode, "SE-" + suffix, BigDecimal.ZERO, false, "Password123!", 2027
         ));
 
         String allWeeks = "1".repeat(20);
@@ -107,8 +106,8 @@ class RegistrationPhase5IntegrationTest {
         ));
 
         Jwt adminToken = adminJwt();
-        Jwt k68Token = studentJwt(studentK68.keycloakSub(), studentK68.studentCode(), studentK68.id());
-        Jwt k69Token = studentJwt(studentK69.keycloakSub(), studentK69.studentCode(), studentK69.id());
+        Jwt k68Token = studentJwt(studentCT11.keycloakSub(), studentCT11.studentCode(), studentCT11.id());
+        Jwt k69Token = studentJwt(studentCT12.keycloakSub(), studentCT12.studentCode(), studentCT12.id());
 
         // RBAC check: student cannot hit admin survey/window/policy routes
         mockMvc.perform(get("/api/v1/admin/surveys").param("termId", term.id().toString())
@@ -130,8 +129,8 @@ class RegistrationPhase5IntegrationTest {
                     {
                       "termId": "%s",
                       "title": "Pre-reg Wish Survey %s",
-                      "description": "Demand forecast for K68",
-                      "allowedCohorts": ["K68"],
+                      "description": "Demand forecast for CT11",
+                      "allowedCohorts": ["CT11"],
                       "openAt": "%s",
                       "closeAt": "%s"
                     }
@@ -239,8 +238,8 @@ class RegistrationPhase5IntegrationTest {
                 .content("""
                     {
                       "termId": "%s",
-                      "name": "Wave 1 K68",
-                      "allowedCohorts": ["K68"],
+                      "name": "Wave 1 CT11",
+                      "allowedCohorts": ["CT11"],
                       "allowedFaculties": ["%s"],
                       "allowedActions": ["REGISTER", "DROP"],
                       "startAt": "%s",
@@ -267,8 +266,8 @@ class RegistrationPhase5IntegrationTest {
                 .contentType(APPLICATION_JSON)
                 .content("""
                     {
-                      "name": "Wave 1 K68 Updated",
-                      "allowedCohorts": ["K68"],
+                      "name": "Wave 1 CT11 Updated",
+                      "allowedCohorts": ["CT11"],
                       "allowedFaculties": ["%s"],
                       "allowedActions": ["REGISTER", "DROP"],
                       "startAt": "%s",
@@ -276,7 +275,7 @@ class RegistrationPhase5IntegrationTest {
                     }
                     """.formatted(facultyCode, now.minusSeconds(1800), now.plusSeconds(7200))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.name").value("Wave 1 K68 Updated"));
+            .andExpect(jsonPath("$.name").value("Wave 1 CT11 Updated"));
 
         mockMvc.perform(post("/api/v1/admin/windows/{windowId}/activate", windowId)
                 .with(jwt().jwt(adminToken).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"))))
@@ -290,7 +289,7 @@ class RegistrationPhase5IntegrationTest {
                 .content("""
                     {
                       "termId": "%s",
-                      "cohortCode": "K68",
+                      "cohortCode": "CT11",
                       "facultyCode": "%s",
                       "action": "REGISTER"
                     }
@@ -305,7 +304,7 @@ class RegistrationPhase5IntegrationTest {
                 .content("""
                     {
                       "termId": "%s",
-                      "cohortCode": "K69",
+                      "cohortCode": "CT12",
                       "facultyCode": "%s",
                       "action": "REGISTER"
                     }
@@ -428,7 +427,7 @@ class RegistrationPhase5IntegrationTest {
                       "action": "REGISTER",
                       "failFast": false
                     }
-                    """.formatted(term.id(), studentK68.id(), sectionMain.id())))
+                    """.formatted(term.id(), studentCT11.id(), sectionMain.id())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.allowed").value(false))
             .andExpect(jsonPath("$.violations[0].reasonCode").value("TUITION_DEBT_EXCEEDED"))
@@ -449,7 +448,7 @@ class RegistrationPhase5IntegrationTest {
 
         // Record prerequisite pass with high grade (B+ -> GPA 3.50 >= 3.20 bonus threshold) -> simulation now ALLOWS!
         accountFacade.recordCourseResult(
-            studentK68.id(),
+            studentCT11.id(),
             new RecordStudentCourseResultRequest(prereqCourse.id(), term.id(), new BigDecimal("8.2"), "B+")
         );
         mockMvc.perform(post("/api/v1/admin/policies/simulate")
@@ -463,7 +462,7 @@ class RegistrationPhase5IntegrationTest {
                       "action": "REGISTER",
                       "failFast": false
                     }
-                    """.formatted(term.id(), studentK68.id(), sectionMain.id())))
+                    """.formatted(term.id(), studentCT11.id(), sectionMain.id())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.allowed").value(true))
             .andExpect(jsonPath("$.effectiveMaxCredits").value(28));

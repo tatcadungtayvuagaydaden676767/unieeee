@@ -36,7 +36,6 @@ import vn.edu.unieee.catalog.CatalogFacade;
 import vn.edu.unieee.catalog.dto.CreateAcademicTermRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseRequest;
 import vn.edu.unieee.catalog.dto.CreateCourseSectionRequest;
-import vn.edu.unieee.catalog.dto.CreateFacultyRequest;
 import vn.edu.unieee.catalog.dto.CreateMajorRequest;
 import vn.edu.unieee.catalog.dto.ScheduleSlotRequest;
 import vn.edu.unieee.support.SharedPostgresContainer;
@@ -63,10 +62,10 @@ class AccountModuleIntegrationTest {
         AssertablePublishedEvents events
     ) throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        String facultyCode = "FIT-" + suffix;
+        String facultyCode = "CT";
         String majorCode = "SE-" + suffix;
 
-        var faculty = catalogFacade.createFaculty(new CreateFacultyRequest(facultyCode, "Faculty of IT"));
+        var faculty = catalogFacade.listFaculties().stream().filter(f -> f.code().equals(facultyCode)).findFirst().orElseThrow();
         catalogFacade.createMajor(new CreateMajorRequest(faculty.id(), majorCode, "Software Engineering", 132));
         var term = catalogFacade.createTerm(new CreateAcademicTermRequest(
             "TERM-" + suffix,
@@ -74,8 +73,8 @@ class AccountModuleIntegrationTest {
             LocalDate.of(2026, 9, 1),
             LocalDate.of(2026, 12, 31)
         ));
-        var course4Cr = catalogFacade.createCourse(new CreateCourseRequest("CS4-" + suffix, "Algorithms", 4, "CS"));
-        var course2Cr = catalogFacade.createCourse(new CreateCourseRequest("CS2-" + suffix, "Ethics", 2, "CS"));
+        var course4Cr = catalogFacade.createCourse(new CreateCourseRequest("CS4-" + suffix, "Algorithms", 4, "CT"));
+        var course2Cr = catalogFacade.createCourse(new CreateCourseRequest("CS2-" + suffix, "Ethics", 2, "CT"));
 
         String lecturerCode = "GV-" + suffix;
         String lecturerBody = mockMvc.perform(post("/api/v1/admin/lecturers")
@@ -86,7 +85,7 @@ class AccountModuleIntegrationTest {
                       "lecturerCode": "%s",
                       "fullName": "Dr Tran Binh",
                       "email": "%s@unieee.edu.vn",
-                      "departmentCode": "CS",
+                      "departmentCode": "CT",
                       "academicTitle": "Associate Professor",
                       "initialPassword": "Password123!"
                     }
@@ -144,7 +143,7 @@ class AccountModuleIntegrationTest {
                       "studentCode": "%s",
                       "fullName": "Nguyen Minh Anh",
                       "email": "%s@unieee.edu.vn",
-                      "cohortCode": "K68",
+                      "cohortCode": "CT11", "admissionYear": 2026,
                       "facultyCode": "%s",
                       "majorCode": "%s",
                       "initialTuitionDebt": 0.00,
@@ -272,7 +271,7 @@ class AccountModuleIntegrationTest {
                       "lecturerCode": "%s",
                       "fullName": "Duplicate Lecturer",
                       "email": "dup-%s@unieee.edu.vn",
-                      "departmentCode": "CS",
+                      "departmentCode": "CT",
                       "academicTitle": "Lecturer",
                       "initialPassword": "Password123!"
                     }

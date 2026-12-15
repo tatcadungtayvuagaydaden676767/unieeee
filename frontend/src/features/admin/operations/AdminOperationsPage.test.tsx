@@ -407,6 +407,9 @@ describe('AdminOperationsPage', () => {
       if (url === '/api/v1/sections?termId=term-open') return jsonResponse(INITIAL_SECTIONS);
       if (url === '/api/v1/admin/surveys?termId=term-open') return jsonResponse(INITIAL_SURVEYS);
 
+      if (url === '/api/v1/academic/majors') return jsonResponse([
+        {id:'major1',code:'SE',name:'Kỹ thuật phần mềm',active:true,facultyCode:'CT'},
+      ]);
       if (url === '/api/v1/admin/students' && method === 'POST') {
         const body = JSON.parse(String(init?.body));
         const created = {
@@ -521,6 +524,8 @@ describe('AdminOperationsPage', () => {
     // Create student
     await user.click(screen.getByRole('button', { name: 'Cấp tài khoản sinh viên' }));
     const stuForm = screen.getByRole('form', { name: 'Biểu mẫu cấp tài khoản sinh viên' });
+    expect(within(stuForm).getByText('CT11')).toBeInTheDocument();
+    expect(within(stuForm).queryByText(/CB — Cơ bản/)).not.toBeInTheDocument();
     await user.type(within(stuForm).getByLabelText('Mã sinh viên'), '20260009');
     await user.type(within(stuForm).getByLabelText('Họ và tên sinh viên'), 'Lê Thị Hoa');
     await user.type(within(stuForm).getByLabelText('Email sinh viên'), 'sv09@unieee.edu.vn');

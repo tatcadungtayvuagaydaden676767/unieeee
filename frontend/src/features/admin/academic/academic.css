@@ -215,3 +215,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.term-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--border-color, #e6e2df);
+}

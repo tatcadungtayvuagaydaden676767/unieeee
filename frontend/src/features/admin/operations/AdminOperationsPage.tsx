@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApiClient } from '@/shared/api/useApiClient';
 import { formatDateVi, translateTermStatus } from '@/shared/lib/formatters';
 import type {
@@ -46,7 +46,7 @@ export default function AdminOperationsPage() {
   const [courses, setCourses] = useState<CourseResponse[]>([]);
   const [lecturers, setLecturers] = useState<LecturerProfileResponse[]>([]);
   const [students, setStudents] = useState<StudentProfileResponse[]>([]);
-  const [selectedTermId, setSelectedTermId] = useState('');
+  const [selectedTermId, setSelectedTermId] = useState(searchParams.get('term') ?? '');
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [initialError, setInitialError] = useState<unknown>(null);
@@ -207,6 +207,11 @@ export default function AdminOperationsPage() {
         </div>
 
         <div className="admin-ops-toolbar">
+          {activeTab !== 'surveys' && (
+            <Link className="btn" to={'/admin/records?type=' + (activeTab === 'accounts' ? 'STUDENT' : 'SECTION')}>
+              Xóa &amp; khôi phục
+            </Link>
+          )}
           <label className="field-group">
             <span className="field-label">Học kỳ làm việc</span>
             <select

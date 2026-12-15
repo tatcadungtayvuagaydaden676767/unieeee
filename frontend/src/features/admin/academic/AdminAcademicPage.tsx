@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { admits } from '../intakes';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   fetchAcademicTerms,
   fetchCourses,
@@ -128,10 +129,6 @@ export default function AdminAcademicPage() {
     setTerms((prev) => prev.map((term) => (term.id === updated.id ? updated : term)));
   }, []);
 
-  const handleFacultyCreated = useCallback((created: FacultyResponse) => {
-    setFaculties((prev) => [...prev, created]);
-  }, []);
-
   const handleMajorCreated = useCallback((created: MajorResponse) => {
     setMajors((prev) => [...prev, created]);
   }, []);
@@ -161,6 +158,9 @@ export default function AdminAcademicPage() {
               Quản trị học kỳ, đơn vị đào tạo, chương trình khung và ma trận môn học tiên quyết.
             </p>
           </div>
+          <Link className="btn" to={'/admin/records?type=' + ({terms:'TERM', courses:'COURSE', structure:'CURRICULUM'})[activeTab]}>
+            Xóa &amp; khôi phục
+          </Link>
           <button
             type="button"
             className="btn"
@@ -184,9 +184,11 @@ export default function AdminAcademicPage() {
           </div>
 
           <div className="admin-academic-metric-cell">
-            <span className="admin-academic-metric-label">Khoa đào tạo</span>
-            <span className="admin-academic-metric-value tabular-nums">{faculties.length}</span>
-            <span className="admin-academic-metric-note">Đơn vị quản lý chuyên môn</span>
+            <span className="admin-academic-metric-label">Khoa tuyển sinh</span>
+            <span className="admin-academic-metric-value tabular-nums">
+              {faculties.filter(f => f.active && admits(f.code)).length}
+            </span>
+            <span className="admin-academic-metric-note">CT, AT và DT</span>
           </div>
 
           <div className="admin-academic-metric-cell">
@@ -247,13 +249,13 @@ export default function AdminAcademicPage() {
 
           {activeTab === 'structure' ? (
             <StructureTab
+              terms={terms}
               api={api}
               faculties={faculties}
               majors={majors}
               courses={courses}
               facultyById={facultyById}
               majorById={majorById}
-              onFacultyCreated={handleFacultyCreated}
               onMajorCreated={handleMajorCreated}
             />
           ) : null}

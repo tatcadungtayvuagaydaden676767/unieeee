@@ -95,18 +95,9 @@ class CatalogModuleIntegrationTest {
         assertThat(catalogFacade.getTermByCode(termCode).status()).isEqualTo("SECTION_FINALIZED");
         assertThat(catalogFacade.existsTerm(termId)).isTrue();
 
-        String facultyCode = "FIT-" + suffix;
-        String facultyBody = mockMvc.perform(post("/api/v1/academic/faculties")
-                .with(jwt().jwt(adminJwt()).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN")))
-                .contentType(APPLICATION_JSON)
-                .content("""
-                    {"code": "%s", "name": "Faculty of IT"}
-                    """.formatted(facultyCode)))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-        UUID facultyId = UUID.fromString(JsonPath.read(facultyBody, "$.id"));
+        String facultyCode = "CT";
+        UUID facultyId = catalogFacade.listFaculties().stream()
+            .filter(f -> f.code().equals(facultyCode)).findFirst().orElseThrow().id();
         assertThat(catalogFacade.existsFacultyCode(facultyCode)).isTrue();
 
         String majorCode = "SE-" + suffix;
@@ -134,8 +125,8 @@ class CatalogModuleIntegrationTest {
                 .content("""
                     {
                       "majorId": "%s",
-                      "cohortCode": "K68",
-                      "name": "K68 Software Engineering"
+                      "cohortCode": "CT11", "admissionYear": 2026,
+                      "name": "CT11 Software Engineering"
                     }
                     """.formatted(majorId)))
             .andExpect(status().isCreated())
@@ -150,9 +141,9 @@ class CatalogModuleIntegrationTest {
             curriculumId, new AddCurriculumCourseRequest(missingCourseId, (short) 1, true)
         )).isInstanceOf(CatalogResourceNotFoundException.class);
 
-        UUID cs101Id = createCourseViaHttp("CS101-" + suffix, "Intro Programming", 3, "CS");
-        UUID cs201Id = createCourseViaHttp("CS201-" + suffix, "Data Structures", 4, "CS");
-        UUID cs301Id = createCourseViaHttp("CS301-" + suffix, "Operating Systems", 3, "CS");
+        UUID cs101Id = createCourseViaHttp("CS101-" + suffix, "Intro Programming", 3, "CT");
+        UUID cs201Id = createCourseViaHttp("CS201-" + suffix, "Data Structures", 4, "CT");
+        UUID cs301Id = createCourseViaHttp("CS301-" + suffix, "Operating Systems", 3, "CT");
 
         mockMvc.perform(post("/api/v1/academic/curricula/{curriculumId}/courses", curriculumId)
                 .with(jwt().jwt(adminJwt()).authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN")))
@@ -167,7 +158,7 @@ class CatalogModuleIntegrationTest {
         mockMvc.perform(get("/api/v1/academic/curricula")
                 .with(jwt().jwt(studentJwt()).authorities(new SimpleGrantedAuthority("ROLE_STUDENT")))
                 .param("majorId", majorId.toString())
-                .param("cohortCode", "K68"))
+                .param("cohortCode", "CT11"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.courses.length()").value(1));
 
@@ -224,8 +215,8 @@ class CatalogModuleIntegrationTest {
             java.time.LocalDate.of(2026, 9, 1),
             java.time.LocalDate.of(2026, 12, 31)
         ));
-        UUID c1Id = createCourseViaHttp("C1-" + suffix, "Course One", 3, "CS");
-        UUID c2Id = createCourseViaHttp("C2-" + suffix, "Course Two", 2, "CS");
+        UUID c1Id = createCourseViaHttp("C1-" + suffix, "Course One", 3, "CT");
+        UUID c2Id = createCourseViaHttp("C2-" + suffix, "Course Two", 2, "CT");
         UUID lecturerId = UUID.randomUUID();
         String allWeeks = "1".repeat(20);
 

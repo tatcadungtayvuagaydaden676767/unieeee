@@ -8,6 +8,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.unieee.catalog.CatalogFacade;
+import vn.edu.unieee.common.academic.KmaAdmissions;
 import vn.edu.unieee.registration.dto.CreateRegistrationWindowRequest;
 import vn.edu.unieee.registration.dto.RegistrationWindowResponse;
 import vn.edu.unieee.registration.dto.UpdateRegistrationWindowRequest;
@@ -35,6 +36,7 @@ public class RegistrationWindowService {
         if (!catalogFacade.existsTerm(request.termId())) {
             throw new RegistrationNotFoundException("ACADEMIC_TERM_NOT_FOUND", "Academic term not found: " + request.termId());
         }
+        KmaAdmissions.validateScope(request.allowedCohorts(), request.allowedFaculties());
         validateFacultyCodesExist(request.allowedFaculties());
         RegistrationWindow window = RegistrationWindow.create(
             request.termId(),
@@ -66,6 +68,7 @@ public class RegistrationWindowService {
     @Transactional
     public RegistrationWindowResponse updateWindow(UUID windowId, UpdateRegistrationWindowRequest request) {
         RegistrationWindow window = findWindowOrThrow(windowId);
+        KmaAdmissions.validateScope(request.allowedCohorts(), request.allowedFaculties());
         validateFacultyCodesExist(request.allowedFaculties());
         window.updateScheduleAndScope(
             request.name(),

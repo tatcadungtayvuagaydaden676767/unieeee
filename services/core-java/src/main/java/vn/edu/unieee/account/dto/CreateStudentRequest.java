@@ -2,6 +2,7 @@ package vn.edu.unieee.account.dto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -39,6 +40,9 @@ public record CreateStudentRequest(
 
     @NotBlank(message = "Initial password is required")
     @Size(min = 8, max = 128, message = "Initial password must be between 8 and 128 characters")
-    String initialPassword
+    String initialPassword,
+
+    @Min(2002)
+    int admissionYear
 ) {
 }

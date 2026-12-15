@@ -125,7 +125,7 @@ public class StudentResultService {
         Set<UUID> courseIds = results.stream()
             .map(StudentCourseResult::getCourseId)
             .collect(Collectors.toSet());
-        return catalogFacade.getCoursesByIds(courseIds).stream()
+        return catalogFacade.historicalCourses(courseIds).stream()
             .collect(Collectors.toMap(CourseResponse::id, Function.identity()));
     }
 }

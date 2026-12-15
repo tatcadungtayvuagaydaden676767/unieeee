@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ApiClient } from '@/shared/api/useApiClient';
 import {
@@ -152,9 +153,11 @@ export function SectionsTab({
     });
   }, [sections, statusFilter, searchQuery, lecturerMap]);
 
+  const [params] = useSearchParams();
+  const suggested = courses.find(course => course.id === params.get('course'));
   const openCreateForm = () => {
     setFormMode({ kind: 'create' });
-    setFormCourseId(courses[0]?.id ?? '');
+    setFormCourseId(suggested?.id ?? courses[0]?.id ?? '');
     setFormSectionCode('');
     setFormLecturerId('');
     setFormMinCapacity('10');
@@ -485,7 +488,7 @@ export function SectionsTab({
           onClick={openCreateForm}
           disabled={courses.length === 0}
         >
-          Mở lớp học phần mới
+          {suggested ? 'Mở lớp cho ' + suggested.code : 'Mở lớp học phần mới'}
         </button>
       </div>
 

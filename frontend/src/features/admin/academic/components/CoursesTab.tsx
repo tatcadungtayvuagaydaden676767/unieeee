@@ -1,3 +1,4 @@
+import { FacultyOptions } from '../../IntakeFields';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   addCoursePrerequisite,
@@ -304,15 +305,11 @@ export function CoursesTab({ api, courses, courseById, onCourseCreated }: Course
                 <label className="field-label" htmlFor="course-dept-input">
                   Mã bộ môn / khoa
                 </label>
-                <input
-                  id="course-dept-input"
-                  type="text"
-                  className="input mono"
-                  maxLength={32}
-                  placeholder="VD: FIT"
-                  value={departmentCode}
-                  onChange={(e) => setDepartmentCode(e.target.value)}
-                />
+                <select id="course-dept-input" className="select" value={departmentCode}
+                  onChange={e => setDepartmentCode(e.target.value)}>
+                  <option value="">Chọn khoa phụ trách</option>
+                  <FacultyOptions teaching />
+                </select>
               </div>
             </div>
 

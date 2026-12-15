@@ -9,11 +9,13 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 import vn.edu.unieee.catalog.internal.exception.CatalogConflictException;
 import vn.edu.unieee.common.domain.UuidBaseEntity;
 
 @Getter
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(schema = "catalog", name = "majors")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Major extends UuidBaseEntity {

@@ -104,4 +104,8 @@ public interface CatalogFacade {
     void incrementEnrolledCount(Long sectionId);
 
     void decrementEnrolledCount(Long sectionId);
+
+    CurriculumResponse reviseCourse(UUID curriculumId, UUID courseId, AddCurriculumCourseRequest revision);
+
+    List<CourseResponse> historicalCourses(Collection<UUID> ids);
 }

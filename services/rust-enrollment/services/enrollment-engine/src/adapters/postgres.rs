@@ -233,13 +233,13 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
             .map_err(|e| format!("set isolation failed: {e}"))?;
 
         let term_row = if let Some(tid) = term_id {
-            sqlx::query("SELECT id, code, status FROM catalog.academic_terms WHERE id = $1 LIMIT 1")
+            sqlx::query("SELECT id, code, status FROM catalog.academic_terms WHERE deleted_at IS NULL AND id = $1 LIMIT 1")
                 .bind(tid.as_uuid())
                 .fetch_optional(&mut *tx)
                 .await
         } else if let Some(code) = term_code {
             sqlx::query(
-                "SELECT id, code, status FROM catalog.academic_terms WHERE code = $1 LIMIT 1",
+                "SELECT id, code, status FROM catalog.academic_terms WHERE deleted_at IS NULL AND code = $1 LIMIT 1",
             )
             .bind(code)
             .fetch_optional(&mut *tx)
@@ -247,7 +247,7 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
         } else {
             sqlx::query(
                 "SELECT id, code, status FROM catalog.academic_terms \
-                 WHERE status IN ('SECTION_FINALIZED', 'REGISTRATION_OPEN', 'SURVEY_CLOSED') \
+                 WHERE deleted_at IS NULL AND status IN ('SECTION_FINALIZED', 'REGISTRATION_OPEN', 'SURVEY_CLOSED') \
                  ORDER BY start_date DESC LIMIT 1",
             )
             .fetch_optional(&mut *tx)
@@ -261,10 +261,11 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
         let term_status: String = term_row.get("status");
 
         // Flat single-table queries (no JOINs) for high-speed snapshot consistency
-        let course_rows = sqlx::query("SELECT id, code, credits FROM catalog.courses")
-            .fetch_all(&mut *tx)
-            .await
-            .map_err(|e| format!("query catalog.courses failed: {e}"))?;
+        let course_rows =
+            sqlx::query("SELECT id, code, credits FROM catalog.courses WHERE deleted_at IS NULL")
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(|e| format!("query catalog.courses failed: {e}"))?;
         let raw_courses: Vec<RawCourseRow> = course_rows
             .into_iter()
             .map(|r| RawCourseRow {
@@ -277,7 +278,7 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
         let section_rows = sqlx::query(
             "SELECT id, term_id, course_id, section_code, max_capacity, enrolled_count, \
              schedule_bitmask_hex, status \
-             FROM catalog.course_sections WHERE term_id = $1",
+             FROM catalog.course_sections WHERE term_id = $1 AND deleted_at IS NULL",
         )
         .bind(resolved_term_id.as_uuid())
         .fetch_all(&mut *tx)
@@ -317,7 +318,7 @@ impl PreloadSource for PgPreloadAndReplayAdapter {
         let student_rows = sqlx::query(
             "SELECT id, student_code, keycloak_sub, cohort_code, faculty_code, academic_status, \
              tuition_debt, tuition_exempt, enrollment_blocked, cumulative_gpa \
-             FROM account.students",
+             FROM account.students WHERE deleted_at IS NULL",
         )
         .fetch_all(&mut *tx)
         .await

@@ -10,11 +10,13 @@ import java.math.BigDecimal;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 import vn.edu.unieee.account.internal.exception.AccountStateException;
 import vn.edu.unieee.common.domain.UuidBaseEntity;
 
 @Getter
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(schema = "account", name = "students")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Student extends UuidBaseEntity {

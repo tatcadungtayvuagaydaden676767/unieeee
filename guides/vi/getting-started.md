@@ -77,6 +77,8 @@ Các tệp Compose tự động truyền biến CORS chung từ `.env` vào `cor
 
 ## 3. Xác thực, Smoke Test & Lấy Token Keycloak Mẫu
 
+Xem [hướng dẫn Phòng Đào tạo KMA](./kma-admin.md) để thiết lập khoa, khóa, chương trình khung, học kỳ và quản lý thùng rác.
+
 **unieee** tắt hoàn toàn tính năng tự đăng ký (`"registrationAllowed": false` trong [realm-unieee.json](../../infra/keycloak/realm-unieee.json)). Tài khoản được tạo sẵn cho dev hoặc do `ACADEMIC_ADMIN` cấp phát.
 
 | Tên đăng nhập | Mật khẩu *(chỉ dev)* | Vai trò | Phạm vi |
