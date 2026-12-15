@@ -1,3 +1,4 @@
+import { PlanTab } from './planning/PlanTab';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApiClient } from '@/shared/api/useApiClient';
@@ -28,10 +29,10 @@ import {
 } from './operationsApi';
 import { getTermStatusTone, selectDefaultTermId } from './operationsHelpers';
 
-type OperationsTab = 'sections' | 'accounts' | 'surveys';
+type OperationsTab = 'plan' | 'sections' | 'accounts' | 'surveys';
 
 function parseOperationsTab(raw: string | null): OperationsTab {
-  if (raw === 'accounts' || raw === 'surveys' || raw === 'sections') {
+  if (raw === 'plan' || raw === 'accounts' || raw === 'surveys' || raw === 'sections') {
     return raw;
   }
   return 'sections';
@@ -188,6 +189,7 @@ export default function AdminOperationsPage() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('tab', tab);
+      if (selectedTermId) next.set('term', selectedTermId);
       return next;
     });
   };
@@ -202,7 +204,7 @@ export default function AdminOperationsPage() {
         <div>
           <h1>Lớp học phần, Tài khoản & Khảo sát</h1>
           <p className="page-subtitle">
-            Mở lớp học phần và lịch học bitmask, cấp phát tài khoản SV/GV và tổng hợp khảo sát nguyện vọng.
+            Đưa môn vào học kỳ, xếp lịch, mở lớp và quản lý tài khoản, khảo sát.
           </p>
         </div>
 
@@ -219,7 +221,10 @@ export default function AdminOperationsPage() {
               aria-label="Chọn học kỳ làm việc"
               value={selectedTermId}
               disabled={terms.length === 0}
-              onChange={(event) => setSelectedTermId(event.target.value)}
+              onChange={event => {
+                setSelectedTermId(event.target.value);
+                setSearchParams({ tab: activeTab, term: event.target.value });
+              }}
             >
               {terms.length === 0 ? (
                 <option value="">Chưa có học kỳ</option>
@@ -344,6 +349,11 @@ export default function AdminOperationsPage() {
 
       <section className="ledger-panel">
         <div className="admin-ops-tabs" role="tablist" aria-label="Phân hệ vận hành đào tạo">
+          <button type="button" role="tab" id="ops-tab-plan" aria-controls="ops-panel-plan"
+            aria-selected={activeTab === 'plan'} className={`admin-ops-tab ${activeTab === 'plan' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('plan')}>
+            <CalendarIcon /> Kế hoạch học kỳ
+          </button>
           <button
             type="button"
             role="tab"
@@ -385,7 +395,15 @@ export default function AdminOperationsPage() {
         </div>
 
         <div style={{ marginTop: '1rem' }}>
-          {activeTab === 'sections' ? (
+          {activeTab === 'plan' ? (
+            <div role="tabpanel" id="ops-panel-plan" aria-labelledby="ops-tab-plan">
+              {selectedTerm ? <PlanTab key={selectedTerm.id} api={api} term={selectedTerm} lecturers={lecturers}
+                refresh={async list => {
+                  setSections(current => current.some(s => s.termId !== selectedTerm.id) ? current : list);
+                  setTerms(await fetchAcademicTerms(api));
+                }} /> : <Link to="/admin/academic?tab=terms">Tạo học kỳ để bắt đầu lập kế hoạch</Link>}
+            </div>
+          ) : activeTab === 'sections' ? (
             <div
               role="tabpanel"
               id="ops-panel-sections"

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   createAcademicTerm,
@@ -297,7 +298,9 @@ export function TermsTab({ api, terms, onTermCreated, onTermUpdated }: TermsTabP
                 return (
                   <tr key={term.id}>
                     <td className="mono">{term.code}</td>
-                    <td>{term.name}</td>
+                    <td><div>{term.name}</div>
+                      <Link to={'/admin/operations?tab=plan&term=' + term.id}>Môn học và xếp lịch</Link>
+                    </td>
                     <td className="tabular-nums">
                       {formatDateVi(term.startDate)} – {formatDateVi(term.endDate)}
                     </td>

@@ -712,6 +712,7 @@ export function StructureTab({
             </div>
 
             <TermPlan
+              curriculumId={curriculum.id}
               api={api}
               key={curriculum.id}
               terms={terms}

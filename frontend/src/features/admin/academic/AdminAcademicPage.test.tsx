@@ -269,6 +269,7 @@ describe('AdminAcademicPage', () => {
         return jsonResponse(INITIAL_COURSES);
       }
       if (url === '/api/v1/sections?termId=term-1') return jsonResponse([]);
+      if (url === '/api/v1/admin/term-plans/term-1') return jsonResponse({items: []});
       if (url === '/api/v1/academic/majors' && method === 'POST') {
         const body = JSON.parse(String(init?.body)) as {
           facultyId: string;

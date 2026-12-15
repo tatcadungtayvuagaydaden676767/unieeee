@@ -54,6 +54,77 @@ class RecordsIntegrationTest {
         return catalog.listFaculties().stream().filter(f -> f.code().equals(code)).findFirst().orElseThrow().id();
     }
 
+    @Autowired TermPlanService plans;
+
+    private UUID planItem(String majorCode, String cohort, int year, UUID course) {
+        var major = catalog.createMajor(new CreateMajorRequest(faculty(cohort.substring(0,2)),majorCode,majorCode,120));
+        var curriculum = catalog.createCurriculum(new CreateCurriculumRequest(major.id(),cohort,cohort,year));
+        return catalog.addCourseToCurriculum(curriculum.id(), new AddCurriculumCourseRequest(course,(short)1,true))
+            .courses().getFirst().id();
+    }
+
+    @Test
+    void termPlanSchedulesAndPublishesOnlyForSelectedAudiences() throws Exception {
+        var term = catalog.createTerm(new CreateAcademicTermRequest("HK-PLAN","Kỳ mới",
+            LocalDate.of(2026,9,1), LocalDate.of(2027,1,1))).id();
+        var course = catalog.createCourse(new CreateCourseRequest("SHARED","Giải tích",3,"CB")).id();
+        var ct = planItem("CT-NEW","CT11",2026,course);
+        var at = planItem("AT-NEW","AT25",2026,course);
+        var old = planItem("CT-OLD","CT10",2025,course);
+        String path = "/api/v1/admin/term-plans/" + term;
+        var admin = jwt().authorities(new SimpleGrantedAuthority("ROLE_ACADEMIC_ADMIN"));
+        mvc.perform(get(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(path+"/courses").with(admin).contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"itemIds":["%s","%s","%s"]}
+                """.formatted(ct,at,old))).andExpect(status().isNoContent());
+        plans.add(term,List.of(ct));
+        assertThat(plans.read(term).items().stream().filter(TermPlanService.Item::planned)).hasSize(3);
+        var slots = List.of(new ScheduleSlotRequest((short)1,(short)1,(short)3,"1".repeat(20),"A1"));
+        var draft = new TermPlanController.Draft(List.of(ct,at),"SH-01",null,45,slots);
+        var other = new TermPlanController.Draft(List.of(at),"SH-02",null,50,slots);
+        assertThatThrownBy(() -> plans.schedule(term,List.of(draft,other))).hasMessageContaining("SH-01");
+        assertThat(catalog.listSectionsByTermAuthoritative(term)).isEmpty();
+        when(identities.createUser(any())).thenReturn("sub-planned");
+        accounts.createStudent(new CreateStudentRequest("SV-PLAN","Sinh viên CT","plan@example.org","CT11","CT",
+            "CT-NEW",BigDecimal.ZERO,false,"TempPass1",2026));
+        var student = jwt().jwt(j -> j.subject("sub-planned")).authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
+        String eligible = "/api/v1/students/me/eligible-sections?termId=" + term;
+        mvc.perform(post(path+"/drafts").with(admin).contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"drafts":[{"itemIds":["%s","%s"],"code":"SH-01","capacity":45,"slots":[
+                  {"dayOfWeek":1,"startPeriod":1,"periodCount":3,"weeksMask":"11111111111111111111","roomCode":"A1"}
+                ]}]}
+                """.formatted(ct,at))).andExpect(status().isCreated());
+        var id = catalog.listSectionsByTermAuthoritative(term).getFirst().id();
+        mvc.perform(get(eligible).with(student)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        var section = catalog.getSectionByIdAuthoritative(id);
+        assertThat(section.allowedFaculties()).containsExactlyInAnyOrder("CT","AT");
+        assertThat(section.allowedCohorts()).containsExactlyInAnyOrder("CT11","AT25");
+        assertThat(section.status()).isEqualTo("DRAFT");
+        var items = plans.read(term).items();
+        assertThat(items).filteredOn(i -> i.sectionIds().contains(id)).extracting(TermPlanService.Item::id)
+            .containsExactlyInAnyOrder(ct,at);
+        assertThatThrownBy(() -> plans.publish(term,List.of(id,9999999L))).isInstanceOf(AcademicConflict.class);
+        assertThatThrownBy(() -> plans.finalizeTerm(term)).isInstanceOf(AcademicConflict.class);
+        mvc.perform(post(path+"/publish").with(admin).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"sectionIds\":["+id+"]}")).andExpect(status().isNoContent());
+        mvc.perform(get(eligible).with(student)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].sectionId").value(id.intValue()))
+            .andExpect(jsonPath("$[0].action").value("REGISTER"));
+        assertThatThrownBy(() -> plans.finalizeTerm(term)).hasMessageContaining("CT10");
+        plans.remove(term,old);
+        assertThatThrownBy(() -> plans.schedule(term,List.of(
+            new TermPlanController.Draft(List.of(old),"OLD",null,25,slots)))).isInstanceOf(AcademicConflict.class);
+        mvc.perform(post(path+"/finalize").with(admin)).andExpect(status().isNoContent());
+        assertThat(catalog.getTermByIdAuthoritative(term).status()).isEqualTo("SECTION_FINALIZED");
+        catalog.transitionTermStatus(term,new TransitionAcademicTermStatusRequest("REGISTRATION_OPEN"));
+        assertThatThrownBy(() -> plans.remove(term,ct)).isInstanceOf(AcademicConflict.class);
+        catalog.transitionTermStatus(term,new TransitionAcademicTermStatusRequest("REGISTRATION_CLOSED"));
+        mvc.perform(get(path).with(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
+    }
+
     @Test
     void scopesAndRecordLists() {
         for (var type : RecordType.values()) {

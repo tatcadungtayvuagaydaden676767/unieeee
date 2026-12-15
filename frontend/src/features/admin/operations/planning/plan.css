@@ -1,0 +1,39 @@
+.term-work, .plan-block, .plan-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.term-work h2, .term-work h3, .term-work p { margin: 0; }
+.term-work h3 { color: var(--ink-primary); font-size: 1.1rem; }
+.plan-block {
+  border-top: 1px solid var(--border-hairline);
+  padding: 1.1rem 0;
+}
+.plan-block > button { justify-self: start; }
+.plan-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }
+header.plan-actions { justify-content: space-between; align-items: center; }
+.plan-actions label:not(.plan-checkbox), .plan-fields label {
+  display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; min-width: 0;
+}
+.plan-actions .select { max-width: 100%; }
+.plan-checkbox { align-self: center; }
+.plan-options, .plan-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem,100%),1fr));
+  gap: .65rem;
+}
+.plan-options label {
+  border: 1px solid var(--border-hairline); border-radius: .45rem;
+  padding: .75rem; display: flex; align-items: center; gap: .7rem;
+  cursor: pointer; font-size: .9rem; overflow-wrap: anywhere;
+}
+.plan-options label:has(:checked) { border-color: #df8c60; background: #fff6ee; color: #802619; }
+.term-work input[type=checkbox] { accent-color: #ad2816; width: 1rem; height: 1rem; flex-shrink: 0; }
+.term-work small { display: block; font-size: .81rem; color: var(--ink-secondary); margin-top: .25rem; }
+.term-work details summary { font-weight: 600; cursor: pointer; margin-bottom: .6rem; }
+.plan-class { min-width: 0; padding: .9rem; border: 1px solid var(--border-hairline); border-radius: .5rem; }
+.plan-class legend { color: #9a3016; font-weight: 650; padding-inline: .5rem; }
+.plan-fields { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: .5rem; }
+.plan-fields .input, .plan-fields .select { width: 100%; min-width: 0; }
+@media(max-width: 890px) { .plan-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 480px) { .plan-fields { grid-template-columns: 100%; } .plan-actions label { width: 100%; } }

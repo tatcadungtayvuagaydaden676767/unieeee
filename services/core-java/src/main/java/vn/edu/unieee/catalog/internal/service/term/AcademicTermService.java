@@ -97,8 +97,14 @@ public class AcademicTermService {
 
     @Transactional
     public AcademicTermResponse transitionStatus(UUID termId, TransitionAcademicTermStatusRequest request) {
+        termRepository.lockForScheduling(termId);
         AcademicTerm term = findTermOrThrow(termId);
         AcademicTermStatus targetStatus = AcademicTermStatus.fromCode(request.targetStatus());
+        if (targetStatus == AcademicTermStatus.SECTION_FINALIZED || targetStatus == AcademicTermStatus.REGISTRATION_OPEN) {
+            termRepository.missingOffering(termId).ifPresent(missing -> {
+                throw new vn.edu.unieee.common.academic.AcademicConflict("Chưa mở lớp phù hợp cho " + missing + ".");
+            });
+        }
         AcademicTermStatus previousStatus = term.transitionTo(targetStatus);
         AcademicTerm saved = termRepository.save(term);
 

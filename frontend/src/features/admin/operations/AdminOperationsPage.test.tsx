@@ -205,6 +205,69 @@ describe('AdminOperationsPage', () => {
     sessionStorage.clear();
   });
 
+  it('plans a curriculum semester, previews, schedules, publishes and finalizes in the selected term', async () => {
+    const user = userEvent.setup();
+    let planned = false;
+    let scheduled = false;
+    let opened = false;
+    let finalized = false;
+    const item = {
+      id: 'item-1', curriculumId: 'curr-1', curriculumName: 'CNTT', faculty: 'CT', major: 'SE',
+      cohort: 'CT11', semester: 2, credits: 4, courseId: 'course-1', name: 'Giải tích', code: 'GT', mandatory: true,
+    };
+    const base = '/api/v1/admin/term-plans/term-plan';
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/academic/terms') return jsonResponse([TERMS[0], {
+        ...TERMS[1], status: finalized ? 'SECTION_FINALIZED' : 'PLANNING',
+      }]);
+      if (url === '/api/v1/courses') return jsonResponse(COURSES);
+      if (url === '/api/v1/admin/lecturers') return jsonResponse(LECTURERS);
+      if (url === '/api/v1/admin/students' || url.startsWith('/api/v1/admin/surveys?')) return jsonResponse([]);
+      if (url === '/api/v1/sections?termId=term-plan') return jsonResponse(scheduled ? [{
+        ...INITIAL_SECTIONS[0], termId: 'term-plan', courseName: 'Giải tích', sectionCode: '2026-2-GT-01',
+        status: opened ? 'OPEN' : 'DRAFT', lecturerId: null,
+      }] : []);
+      if (url === base) return jsonResponse({
+        items: [{ ...item, planned, sectionIds: scheduled ? [101] : [] }], windows: 0, activePolicy: false,
+      });
+      expect(init?.method).toBe('POST');
+      const body = init?.body && JSON.parse(String(init.body));
+      if (url === base + '/courses') {
+        expect(body.itemIds).toEqual(['item-1']);
+        planned = true;
+      } else if (url === base + '/drafts') {
+        expect(body.drafts[0]).toMatchObject({
+          itemIds: ['item-1'], code: '2026-2-GT-01', capacity: 50, lecturerId: null,
+          slots: [{ roomCode: 'A101', startPeriod: 1, dayOfWeek: 1, periodCount: 3 }],
+        });
+        scheduled = true;
+        return jsonResponse([101], 201);
+      } else if (url === base + '/publish') {
+        expect(body.sectionIds).toEqual([101]);
+        opened = true;
+      } else if (url === base + '/finalize') {
+        finalized = true;
+      } else throw new Error(url);
+      return new Response(null, { status: 204 });
+    }));
+    renderPage('/admin/operations?tab=plan&term=term-plan');
+    await user.click(await screen.findByRole('button', { name: 'Chọn cả kỳ' }));
+    await user.click(screen.getByRole('button', { name: /Thêm 1 môn vào kỳ/ }));
+    await user.click(await screen.findByRole('button', { name: 'Chọn môn chưa có lớp' }));
+    await user.click(screen.getByRole('button', { name: 'Xếp lịch đã chọn' }));
+    await user.type(screen.getByLabelText('Phòng có thể sử dụng'), 'A101, B301');
+    await user.click(screen.getByRole('button', { name: 'Gợi ý xếp lịch' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu 1 lớp nháp' }));
+    await user.click(await screen.findByRole('button', { name: 'Chọn hết lớp nháp' }));
+    expect(screen.queryByRole('button', { name: 'Chốt danh sách lớp' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mở 1 lớp cho sinh viên' }));
+    await user.click(await screen.findByRole('button', { name: 'Chốt danh sách lớp' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chốt' }));
+    await screen.findByText('Đã chốt lớp cho 2026-2.');
+    expect(screen.getByRole('link', { name: 'Tạo đợt đăng ký' })).toHaveAttribute('href', '/admin/enrollment?term=term-plan&tab=windows');
+    expect(finalized).toBe(true);
+  });
+
   it('grants and revokes access to one section by student code', async () => {
     const user = userEvent.setup();
     const grant = { studentId: 's2', studentCode: 'CT1002', fullName: 'Trần Anh', reason: 'Học bổ sung' };

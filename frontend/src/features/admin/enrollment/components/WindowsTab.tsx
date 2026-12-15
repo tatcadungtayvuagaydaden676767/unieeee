@@ -1,3 +1,4 @@
+import { GateCommands } from './GateCommands';
 import {ScopeChoices, FacultyOptions} from '../../IntakeFields';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type {
@@ -348,6 +349,7 @@ export function WindowsTab({ term, windows, api, onWindowsUpdated }: WindowsTabP
             </table>
           </div>
         )}
+        <GateCommands key={term.id} term={term} windows={windows} />
       </section>
 
       {/* 2. Form Tạo / Sửa đợt đăng ký */}

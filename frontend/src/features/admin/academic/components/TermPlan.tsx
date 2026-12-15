@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiClient } from '@/shared/api/useApiClient';
 import type { AcademicTermResponse, CourseSectionSummaryResponse } from '@/shared/lib/types';
+import type { Plan } from '../../operations/planning/plan';
 import { fetchSectionsByTerm } from '../../operations/operationsApi';
 import type { CurriculumCourseResponse } from '../academicApi';
 
 export function TermPlan({
   api,
+  curriculumId,
   terms,
   courses,
 }: {
   api: ApiClient;
+  curriculumId: string;
   terms: readonly AcademicTermResponse[];
   courses: CurriculumCourseResponse[];
 }) {
@@ -24,9 +27,10 @@ export function TermPlan({
   useEffect(() => {
     if (!term) return;
     let live = true;
-    void fetchSectionsByTerm(api, term)
-      .then((data) => {
-        if (live) setSections(data.filter((s) => s.status !== 'CANCELLED'));
+    void Promise.all([fetchSectionsByTerm(api, term), api.request<Plan>('/api/v1/admin/term-plans/' + term)])
+      .then(([data, info]) => {
+        const relevant = new Set(info.items.filter(i => i.curriculumId === curriculumId).flatMap(i => i.sectionIds));
+        if (live) setSections(data.filter(s => relevant.has(s.id)));
       })
       .catch(() => {
         if (live) setError('Không tải được danh sách lớp. Hãy chọn lại học kỳ.');
@@ -34,7 +38,7 @@ export function TermPlan({
     return () => {
       live = false;
     };
-  }, [term, api]);
+  }, [term, api, curriculumId]);
   if (!courses.length) return null;
   return (
     <section className="admin-academic-form-panel">
@@ -75,6 +79,10 @@ export function TermPlan({
         {plan.filter((c) => c.mandatory).length} môn bắt buộc
       </p>
       {!terms.length && <Link to="/admin/academic?tab=terms">Tạo học kỳ</Link>}
+      {term && <Link className="btn btn-primary"
+        to={'/admin/operations?tab=plan&term=' + term + '&curriculum=' + curriculumId + '&semester=' + target}>
+        Lập kế hoạch cho kỳ {target}
+      </Link>}
       {error && <div role="alert">{error}</div>}
       {term && !error && !sections && <p>Đang đối chiếu…</p>}
       {term &&
@@ -93,7 +101,7 @@ export function TermPlan({
               </span>
               <Link
                 className="btn btn-sm"
-                to={'/admin/operations?tab=sections&term=' + term + '&course=' + c.courseId}
+                to={'/admin/operations?tab=plan&term=' + term + '&course=' + c.courseId + '&curriculum=' + curriculumId + '&semester=' + target}
               >
                 Lập lớp
               </Link>

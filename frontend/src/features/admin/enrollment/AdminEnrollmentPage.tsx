@@ -39,7 +39,7 @@ export default function AdminEnrollmentPage() {
 
   const [terms, setTerms] = useState<AcademicTermResponse[]>([]);
   const [students, setStudents] = useState<StudentProfileResponse[]>([]);
-  const [selectedTermId, setSelectedTermId] = useState('');
+  const [selectedTermId, setSelectedTermId] = useState(searchParams.get('term') ?? '');
   const [initialLoading, setInitialLoading] = useState(true);
   const [initialError, setInitialError] = useState<unknown>(null);
 
